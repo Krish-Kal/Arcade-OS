@@ -6,6 +6,8 @@ export default function ControlPanel() {
   const games = useStore(state => state.games) || [];
   const apps = useStore(state => state.apps) || [];
   const clearLibrary = useStore(state => state.clearLibrary) || (() => {});
+  const greetingName = useStore(state => state.settings.greetingName) || '';
+  const updateSettings = useStore(state => state.updateSettings);
 
   const [progress, setProgress] = useState(0);
   const intervalRef = useRef(null);
@@ -52,6 +54,25 @@ export default function ControlPanel() {
           <div>
             <div style={styles.eyebrow}>SYSTEM MANAGEMENT</div>
             <h1 style={styles.title}>CONTROL PANEL</h1>
+          </div>
+        </div>
+
+        <div style={styles.card}>
+          <div style={styles.sectionTitle}>PERSONALIZATION</div>
+          <label htmlFor="greeting-name" style={{ display: "block", fontSize: 13, color: "#e5e7eb", marginBottom: 8 }}>
+            Greeting name
+          </label>
+          <input
+            id="greeting-name"
+            type="text"
+            value={greetingName}
+            maxLength={32}
+            placeholder="e.g. Krish"
+            onChange={event => updateSettings({ greetingName: event.target.value })}
+            style={styles.greetingInput}
+          />
+          <div style={{ fontSize: 11, color: "#9AA3B2", marginTop: 8 }}>
+            Shown in your Home greeting, for example: Good afternoon, Krish.
           </div>
         </div>
 
@@ -118,7 +139,9 @@ const styles = {
   page: {
     position: "relative",
     height: "100%",
-    overflow: "hidden",
+    overflowY: "auto",
+    overflowX: "hidden",
+    overscrollBehavior: "contain",
 
     /* REMOVED solid opaque background */
     background: "transparent",
@@ -158,7 +181,7 @@ const styles = {
     zIndex: 2,
     maxWidth: 760,
     margin: "auto",
-    padding: "56px 26px",
+    padding: "56px 26px 100px",
   },
 
   header: {
@@ -240,6 +263,18 @@ const styles = {
     letterSpacing: "0.18em",
     color: "#7b85ad",
     marginBottom: 22,
+  },
+
+  greetingInput: {
+    width: "100%",
+    maxWidth: 420,
+    padding: "11px 12px",
+    borderRadius: 10,
+    border: "1px solid rgba(255,255,255,0.12)",
+    outline: "none",
+    background: "rgba(255,255,255,0.04)",
+    color: "#f3f6ff",
+    fontSize: 13,
   },
 
   stats: {

@@ -59,8 +59,6 @@ saveFolderIcon: (folderPath, iconPath) => ipcRenderer.invoke('fs:saveFolderIcon'
   ai: {
     openInChrome: (url) => ipcRenderer.invoke('ai:openInChrome', url),
     openInEdge: (url) => ipcRenderer.invoke('ai:openInEdge', url),
-    listenOnce: () => ipcRenderer.invoke('ai:listenOnce'),
-    cancelListen: () => ipcRenderer.invoke('ai:cancelListen'),
     openApp: (name) => ipcRenderer.invoke('ai:openApp', name),
     createFolder: (name, location) => ipcRenderer.invoke('ai:createFolder', name, location),
     createTextFile: (name, location) => ipcRenderer.invoke('ai:createTextFile', name, location),

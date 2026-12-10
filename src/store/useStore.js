@@ -68,6 +68,8 @@ const createSettingsSlice = (set) => ({
     showFPS: false,
     animations: true,
     scanlines: true,
+    greetingName: '',
+    quickLinks: [],
     aiApiKey: '',
     aiProvider: 'openai',
   },

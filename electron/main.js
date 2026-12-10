@@ -16,7 +16,7 @@ const folderIconStore = new Store({
 const {
   app, BrowserWindow, ipcMain, shell, dialog, screen
 } = require('electron')
-const { execFile, spawn } = require('child_process')
+const { execFile } = require('child_process')
 const path = require('path')
 const fs   = require('fs')
 const os   = require('os')
@@ -26,8 +26,6 @@ const isDev = !app.isPackaged
 const dataPath = path.join(app.getPath('userData'), 'arcade-os-data.json')
 
 let mainWindow = null
-let activeVoiceCapture = null
-let activeVoiceCaptureCancelled = false
 
 function iconPath() {
   return path.join(__dirname, '../public/icons/icon.png')
@@ -578,78 +576,6 @@ function execDetached(filePath, args = []) {
   })
 }
 
-/* ── Windows Speech ──────────────────────────────────────────── */
-function listenWithWindowsSpeech() {
-  return new Promise((resolve) => {
-    if (process.platform !== 'win32') {
-      resolve({ success: false, error: 'Voice recognition fallback is only available on Windows.' })
-      return
-    }
-    if (activeVoiceCapture) {
-      resolve({ success: false, error: 'Voice capture is already running.' })
-      return
-    }
-
-    const startedAt = Date.now()
-    console.info('[VAULT voice] microphone capture started', { engine: 'Windows SAPI' })
-    const script = [
-      "$ErrorActionPreference = 'Stop'",
-      '$recognizer = $null',
-      'try {',
-      '  Add-Type -AssemblyName System.Speech',
-      '  $recognizers = [System.Speech.Recognition.SpeechRecognitionEngine]::InstalledRecognizers()',
-      "  $recognizerInfo = $recognizers | Where-Object { $_.Culture.Name -eq 'en-IN' } | Select-Object -First 1",
-      "  if (-not $recognizerInfo) { $recognizerInfo = $recognizers | Where-Object { $_.Culture.Name -eq 'en-US' } | Select-Object -First 1 }",
-      "  if (-not $recognizerInfo) { $recognizerInfo = $recognizers | Where-Object { $_.Culture.TwoLetterISOLanguageName -eq 'en' } | Select-Object -First 1 }",
-      "  if (-not $recognizerInfo) { throw 'No English Windows speech recognizer is installed.' }",
-      '  $recognizer = New-Object System.Speech.Recognition.SpeechRecognitionEngine',
-      '  $recognizerInfo = $recognizer.RecognizerInfo',
-      "  if ($recognizerInfo.Culture.TwoLetterISOLanguageName -ne 'en') { throw 'The Windows default speech recognizer is not English.' }",
-      '  $recognizer.InitialSilenceTimeout = [TimeSpan]::FromSeconds(8)',
-      '  $recognizer.BabbleTimeout = [TimeSpan]::FromSeconds(4)',
-      '  $recognizer.EndSilenceTimeout = [TimeSpan]::FromSeconds(1.8)',
-      '  $recognizer.EndSilenceTimeoutAmbiguous = [TimeSpan]::FromSeconds(2.2)',
-      '  $recognizer.SetInputToDefaultAudioDevice()',
-      '  $grammar = New-Object System.Speech.Recognition.DictationGrammar',
-      '  $recognizer.LoadGrammar($grammar)',
-      '  $result = $recognizer.Recognize([TimeSpan]::FromSeconds(8))',
-      "  if ($result -and $result.Text) { @{ success = $true; transcript = $result.Text.Trim(); confidence = [Math]::Round([double]$result.Confidence, 3); culture = $recognizerInfo.Culture.Name; engine = 'Windows SAPI' } | ConvertTo-Json -Compress }",
-      "  else { @{ success = $false; error = 'No speech detected. Please try again.'; culture = $recognizerInfo.Culture.Name; engine = 'Windows SAPI' } | ConvertTo-Json -Compress }",
-      "} catch { $message = $_.Exception.Message; if ($message -match 'Access is denied|E_ACCESSDENIED') { $message = 'Windows blocked speech recognition. Check microphone access and Windows Speech privacy settings.' }; $culture = if ($recognizerInfo) { $recognizerInfo.Culture.Name } else { $null }; @{ success = $false; error = $message; culture = $culture; engine = 'Windows SAPI' } | ConvertTo-Json -Compress }",
-      'finally { if ($recognizer) { $recognizer.Dispose() } }',
-    ].join('\n')
-
-    const child = execFile(
-      'powershell.exe',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],
-      { windowsHide: true, timeout: 30000 },
-      (error, stdout) => {
-        const latencyMs = Date.now() - startedAt
-        const wasCancelled = activeVoiceCapture === child && activeVoiceCaptureCancelled
-        if (activeVoiceCapture === child) {
-          activeVoiceCapture = null
-          activeVoiceCaptureCancelled = false
-        }
-        let result
-        try { result = JSON.parse(String(stdout || '').trim()) } catch {}
-        if (!result) result = { success: false, error: wasCancelled ? 'Listening cancelled.' : error?.message || 'Speech capture returned no result.', engine: 'Windows SAPI' }
-        const diagnostic = { engine: result.engine || 'Windows SAPI', culture: result.culture || null, confidence: Number.isFinite(result.confidence) ? result.confidence : null, latencyMs }
-        if (wasCancelled) {
-          console.info('[VAULT voice] microphone capture cancelled', { ...diagnostic, latencyMs })
-        } else if (result.success) {
-          console.info('[VAULT voice] recognition complete', { ...diagnostic, transcriptLength: String(result.transcript || '').length })
-        } else {
-          console.warn('[VAULT voice] recognition failed', { ...diagnostic, error: result.error })
-        }
-        resolve({ ...result, ...diagnostic })
-      }
-    )
-    activeVoiceCapture = child
-    activeVoiceCaptureCancelled = false
-  })
-}
-
-/* ── Open URLs ───────────────────────────────────────────────── */
 async function openInChrome(url) {
   let target
   try { target = new URL(url) } catch { return { success: false, error: 'Invalid URL' } }
@@ -723,18 +649,6 @@ ipcMain.handle('ai:openInChrome', async (_, url) => {
 ipcMain.handle('ai:openInEdge', async (_, url) => {
   try { return await openInEdge(url) }
   catch (err) { return { success: false, error: err.message } }
-})
-
-ipcMain.handle('ai:listenOnce', async () => {
-  try { return await listenWithWindowsSpeech() }
-  catch (err) { return { success: false, error: err.message } }
-})
-
-ipcMain.handle('ai:cancelListen', () => {
-  if (!activeVoiceCapture) return { success: true }
-  activeVoiceCaptureCancelled = true
-  activeVoiceCapture.kill()
-  return { success: true }
 })
 
 ipcMain.handle('ai:openApp', async (_, rawName) => {
@@ -1035,7 +949,14 @@ ipcMain.handle('fs:drives', () => {
 
 /* ── IPC: Launch ─────────────────────────────────────────────── */
 ipcMain.handle('launch:open', async (_, filePath) => {
-  try { await shell.openPath(filePath); return { success: true } }
+  try {
+    if (!filePath || typeof filePath !== 'string' || !fs.existsSync(filePath)) {
+      return { success: false, error: 'Application path was not found.' }
+    }
+    const error = await shell.openPath(filePath)
+    if (error) return { success: false, error }
+    return { success: true }
+  }
   catch (err) { return { success: false, error: err.message } }
 })
 

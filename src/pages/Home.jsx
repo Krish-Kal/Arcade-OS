@@ -3,14 +3,16 @@
 // KINETIC WORKSTATION // TRUE TRANSLUCENT GLASS EDITION
 // ═══════════════════════════════════════════════════════════════
 
-import React, { useCallback, useMemo, useState, useEffect, useRef } from 'react'
+import React, { useCallback, useMemo, useState, useEffect } from 'react'
 import {
   Play, Gamepad2, Grid3X3, Clock,
-  ChevronRight, Search, Mic, X
+  ChevronRight, X, Link2, Globe2, AppWindow,
+  Plus, Trash2, FolderOpen, ExternalLink
 } from 'lucide-react'
 import { useStore } from '../store/useStore'
 import StatsPanel from '../components/StatsPanel'
-import { openExternalUrl, resolveWebTarget } from '../ai/webSearch'
+import { getDirectWebUrl, openExternalUrl } from '../ai/webSearch'
+import SpotlightSearch from '../components/SpotlightSearch'
 import HomeDashboardWidgets, { CustomizeWidgets } from './home/HomeDashboardWidgets'
 import { useHomeDashboardPreferences } from './home/useHomeDashboardPreferences'
 
@@ -27,20 +29,11 @@ const T = {
   shadowLow:   '0 6px 28px rgba(0,0,0,0.34)',
 }
 
-const iconButton = {
-  border: 0,
-  color: '#9AA3B2',
-  background: 'transparent',
-  cursor: 'pointer',
-  padding: 4,
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-}
-
 /* ─── GLOBAL STYLES ─────────────────────────────────────────── */
 const GLOBAL_CSS = `
-  .aos-root * { box-sizing: border-box; margin: 0; padding: 0; }
+  .aos-root *, .aos-root *::before, .aos-root *::after { box-sizing: border-box; }
+  /* :where() = zero specificity, so component classes (e.g. .aos-spotlight) can set their own padding */
+  :where(.aos-root) * { margin: 0; padding: 0; }
   .aos-root { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif; }
 
   .aos-scroll::-webkit-scrollbar { width: 4px; }
@@ -66,29 +59,6 @@ const GLOBAL_CSS = `
   }
 
   /* ── SPOTLIGHT SEARCH BAR ───────────────────────────── */
-  .aos-spotlight {
-    transition: border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
-  }
-  .aos-spotlight:focus-within {
-    background: rgba(15, 21, 44, 0.56) !important;
-    border-color: rgba(139, 92, 246, 0.42) !important;
-    box-shadow:
-      0 14px 42px rgba(0, 0, 0, 0.45),
-      0 0 0 1px rgba(139, 92, 246, 0.25),
-      0 0 28px rgba(91, 140, 255, 0.14) !important;
-  }
-
-  .vault-pill-btn {
-    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .vault-pill-btn:hover {
-    background: rgba(139, 92, 246, 0.22) !important;
-    border-color: rgba(139, 92, 246, 0.45) !important;
-    color: #ffffff !important;
-    transform: translateY(-1px);
-  }
-
-  /* ── GAME CARTRIDGE TILE (BOTTOM SHELF) ─────────────── */
   .game-cartridge {
     transition:
       transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
@@ -158,7 +128,7 @@ const GLOBAL_CSS = `
 
 function useGlobalStyle(css) {
   useEffect(() => {
-    const id = 'aos-global-style-v3'
+    const id = 'aos-global-style-v4'
     if (document.getElementById(id)) return
     const el = document.createElement('style')
     el.id = id
@@ -174,47 +144,17 @@ export default function Home() {
   const games = useStore(state => state.games)
   const apps = useStore(state => state.apps)
   const recentLaunches = useStore(state => state.recentLaunches)
+  const greetingName = useStore(state => state.settings.greetingName?.trim() || '')
+  const savedQuickLinks = useStore(state => state.settings.quickLinks)
+  const updateSettings = useStore(state => state.updateSettings)
   const launchItem = useStore(state => state.launchItem)
   const setActivePage = useStore(state => state.setActivePage)
   const addNotification = useStore(state => state.addNotification)
 
   const { visibleWidgets, toggleWidget, restoreWidgets } = useHomeDashboardPreferences()
-  const [query, setQuery] = useState('')
-  const [selectedResult, setSelectedResult] = useState(0)
   const [now] = useState(() => Date.now())
-  const searchInputRef = useRef(null)
-
-  /* Global '/' or 'Cmd/Ctrl + K' shortcut to focus Spotlight search */
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      const tag = document.activeElement?.tagName
-      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA'
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        searchInputRef.current?.focus()
-      } else if (e.key === '/' && !isTyping) {
-        e.preventDefault()
-        searchInputRef.current?.focus()
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
-
-  const results = useMemo(() => {
-    const term = query.trim().toLowerCase()
-    if (!term) return []
-    const localMatches = [
-      ...apps.filter(item => item.name?.toLowerCase().includes(term)).map(item => ({ ...item, type: 'app' })),
-      ...games.filter(item => item.name?.toLowerCase().includes(term)).map(item => ({ ...item, type: 'game' })),
-    ].slice(0, 8)
-    return [
-      ...localMatches,
-      { id: 'web-search', type: 'web', query: query.trim(), name: resolveWebTarget(query).kind === 'url'
-        ? `Open ${resolveWebTarget(query).url} in browser`
-        : `Search the web for '${query.trim()}'` },
-    ]
-  }, [apps, games, query])
+  const quickLinks = Array.isArray(savedQuickLinks) ? savedQuickLinks : []
+  const saveQuickLinks = nextLinks => updateSettings({ quickLinks: nextLinks })
 
   const featuredGames = useMemo(
     () => [...games].sort((a, b) => (b.launchCount || 0) - (a.launchCount || 0)).slice(0, 3),
@@ -233,19 +173,6 @@ export default function Home() {
   )
 
   const launchRecent = useCallback((item) => launchItem(item, item.type), [launchItem])
-
-  const openSearchResult = async (item) => {
-    if (!item) return
-    if (item.type === 'web') {
-      const { url } = resolveWebTarget(item.query)
-      setQuery('')
-      const result = await openExternalUrl(url, 'chrome')
-      if (!result?.success) addNotification({ type: 'warning', message: result?.error || 'Could not open the browser.' })
-      return
-    }
-    launchItem(item, item.type)
-    setQuery('')
-  }
 
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
@@ -339,6 +266,8 @@ export default function Home() {
             className="aos-fade-up"
             style={{
               animationDelay: '40ms',
+              position: 'relative',
+              zIndex: 40,
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
@@ -371,7 +300,7 @@ export default function Home() {
                 WebkitTextFillColor: 'transparent',
               }}
             >
-              {greeting}.
+              {greeting}{greetingName ? `, ${greetingName}` : ''}.
             </h1>
 
             <p
@@ -382,169 +311,12 @@ export default function Home() {
                 letterSpacing: '-0.01em',
               }}
             >
-              Workspace ready. Search modules, manage tasks, or talk to VAULT.
+             Play. Work. Launch. Command. One kernel for everything.
             </p>
 
             {/* Centered Spotlight Command Pill */}
-            <div style={{ position: 'relative', width: '100%', maxWidth: 660, marginTop: 24 }}>
-              <div
-                className="aos-spotlight"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  padding: '8px 8px 8px 16px',
-                  borderRadius: 14,
-                  background: 'linear-gradient(145deg, rgba(255,255,255,0.06) 0%, rgba(11,16,34,0.38) 100%)',
-                  border: '1px solid rgba(255,255,255,0.10)',
-                  boxShadow: '0 10px 32px rgba(0,0,0,0.34), inset 0 1px 0 rgba(255,255,255,0.08)',
-                }}
-              >
-                <Search size={15} color={T.textMuted} style={{ flexShrink: 0 }} />
-                <input
-                  ref={searchInputRef}
-                  id="home-library-search"
-                  value={query}
-                  onChange={event => {
-                    setQuery(event.target.value)
-                    setSelectedResult(0)
-                  }}
-                  onKeyDown={event => {
-                    if (event.key === 'Escape') setQuery('')
-                    if (event.key === 'ArrowDown' && results.length) {
-                      event.preventDefault()
-                      setSelectedResult(value => (value + 1) % results.length)
-                    }
-                    if (event.key === 'ArrowUp' && results.length) {
-                      event.preventDefault()
-                      setSelectedResult(value => (value - 1 + results.length) % results.length)
-                    }
-                    if (event.key === 'Enter' && results.length) openSearchResult(results[selectedResult])
-                  }}
-                  placeholder="Search apps, tools, or games…"
-                  aria-label="Search apps and games"
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    background: 'transparent',
-                    border: 0,
-                    outline: 0,
-                    color: T.textPrimary,
-                    fontSize: 13,
-                  }}
-                />
-
-                {query ? (
-                  <button
-                    onClick={() => setQuery('')}
-                    aria-label="Clear search"
-                    style={{ ...iconButton, color: T.textMuted }}
-                  >
-                    <X size={14} />
-                  </button>
-                ) : (
-                  <kbd
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 600,
-                      color: T.textDim,
-                      padding: '3px 7px',
-                      borderRadius: 6,
-                      background: 'rgba(255,255,255,0.04)',
-                      border: '1px solid rgba(255,255,255,0.07)',
-                      fontFamily: 'inherit',
-                    }}
-                  >
-                    ⌘K
-                  </kbd>
-                )}
-
-                <div style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.08)', margin: '0 2px' }} />
-
-                <button
-                  type="button"
-                  onClick={() => document.querySelector('.ambient-command-pill button[title="Push to talk"]')?.click()}
-                  className="vault-pill-btn"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 7,
-                    color: '#e0e7ff',
-                    background: 'rgba(139, 92, 246, 0.14)',
-                    border: '1px solid rgba(139, 92, 246, 0.28)',
-                    borderRadius: 10,
-                    padding: '7px 12px',
-                    cursor: 'pointer',
-                    fontSize: 11,
-                    fontWeight: 500,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  <Mic size={13} color="#a78bfa" />
-                  Talk to VAULT
-                </button>
-              </div>
-
-              {/* Search Dropdown Results */}
-              {query.trim() && (
-                <div
-                  role="listbox"
-                  style={{
-                    position: 'absolute',
-                    left: 0,
-                    right: 0,
-                    top: 'calc(100% + 8px)',
-                    zIndex: 25,
-                    overflow: 'hidden',
-                    borderRadius: 12,
-                    background: 'rgba(11, 15, 30, 0.96)',
-                    border: '1px solid rgba(139, 92, 246, 0.25)',
-                    boxShadow: '0 18px 44px rgba(0,0,0,0.58)',
-                    backdropFilter: 'blur(24px)',
-                    textAlign: 'left',
-                  }}
-                >
-                  {results.length ? (
-                    results.map((item, index) => (
-                      <button
-                        key={`${item.type}-${item.id}`}
-                        role="option"
-                        aria-selected={selectedResult === index}
-                        onMouseEnter={() => setSelectedResult(index)}
-                        onClick={() => openSearchResult(item)}
-                        style={{
-                          width: '100%',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 10,
-                          padding: '10px 14px',
-                          border: 0,
-                          borderBottom: '1px solid rgba(255,255,255,0.04)',
-                          textAlign: 'left',
-                          color: T.textPrimary,
-                          background: selectedResult === index ? 'rgba(91,140,255,0.14)' : 'transparent',
-                          cursor: 'pointer',
-                          fontSize: 12,
-                        }}
-                      >
-                        {item.type === 'web'
-                          ? <Search size={14} color={T.blue} />
-                          : item.type === 'game'
-                            ? <Gamepad2 size={14} color={T.purple} />
-                            : <Grid3X3 size={14} color={T.blue} />}
-                        <span>{item.name}</span>
-                        <span style={{ color: T.textDim, fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', marginLeft: 'auto' }}>
-                          {item.type === 'web' ? 'WEB' : item.type}
-                        </span>
-                      </button>
-                    ))
-                  ) : (
-                    <div style={{ padding: 14, color: T.textMuted, fontSize: 12 }}>
-                      No matching apps or games found.
-                    </div>
-                  )}
-                </div>
-              )}
+            <div style={{ width: '100%', maxWidth: 760, marginTop: 24 }}>
+              <SpotlightSearch quickLinks={quickLinks} />
             </div>
           </header>
 
@@ -631,6 +403,12 @@ export default function Home() {
                   </div>
                 </Section>
               )}
+
+              <QuickLinksSection
+                links={quickLinks}
+                onChange={saveQuickLinks}
+                addNotification={addNotification}
+              />
             </div>
 
             {/* RIGHT SIDEBAR: ORIGINAL SYSTEM STATS PANEL */}
@@ -647,6 +425,150 @@ export default function Home() {
 }
 
 /* ─── SECTION ────────────────────────────────────────────────── */
+function QuickLinksSection({ links, onChange, addNotification }) {
+  const [formOpen, setFormOpen] = useState(false)
+  const [type, setType] = useState('app')
+  const [name, setName] = useState('')
+  const [target, setTarget] = useState('')
+
+  const closeForm = () => {
+    setFormOpen(false)
+    setName('')
+    setTarget('')
+  }
+
+  const chooseApp = async () => {
+    try {
+      const selectedPath = await window.arcadeOS?.fs?.selectExecutable?.()
+      if (!selectedPath) return
+      setTarget(selectedPath)
+      if (!name.trim()) {
+        const fileName = selectedPath.split(/[\\/]/).pop() || ''
+        setName(fileName.replace(/\.[^.]+$/, ''))
+      }
+    } catch (error) {
+      addNotification({ type: 'error', message: error.message || 'Could not choose that application.' })
+    }
+  }
+
+  const addLink = event => {
+    event.preventDefault()
+    const cleanName = name.trim()
+    const cleanTarget = type === 'url' ? getDirectWebUrl(target) : target.trim()
+    if (!cleanName || !cleanTarget) {
+      addNotification({ type: 'warning', message: type === 'url' ? 'Enter a valid website URL.' : 'Enter an app name and choose its executable.' })
+      return
+    }
+    if (links.some(link => link.type === type && link.target.toLowerCase() === cleanTarget.toLowerCase())) {
+      addNotification({ type: 'info', message: 'That quick link is already saved.' })
+      return
+    }
+    onChange([...links, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, type, name: cleanName, target: cleanTarget }])
+    closeForm()
+    addNotification({ type: 'success', message: `${cleanName} added to Quick Links.` })
+  }
+
+  const launchLink = async link => {
+    try {
+      const result = link.type === 'url'
+        ? await openExternalUrl(link.target, 'chrome')
+        : window.arcadeOS?.launch?.open
+          ? await window.arcadeOS.launch.open(link.target)
+          : { success: false, error: 'App launching is only available in the desktop app.' }
+      addNotification({
+        type: result?.success ? 'success' : 'error',
+        message: result?.success ? `Opened ${link.name}.` : result?.error || `Could not open ${link.name}.`,
+      })
+    } catch (error) {
+      addNotification({ type: 'error', message: error.message || `Could not open ${link.name}.` })
+    }
+  }
+
+  return (
+    <Section title="Quick Links" icon={<Link2 size={12} />} action={formOpen ? 'Close' : 'Add link'} onAction={() => formOpen ? closeForm() : setFormOpen(true)} delay={210}>
+      {formOpen && (
+        <form onSubmit={addLink} style={{ display: 'grid', gap: 12, padding: 16, marginBottom: 14, borderRadius: 14, background: 'linear-gradient(145deg, rgba(255,255,255,0.045), rgba(11,16,34,0.34))', border: '1px solid rgba(255,255,255,0.08)' }}>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {[
+              { value: 'app', label: 'Application', Icon: AppWindow },
+              { value: 'url', label: 'Website', Icon: Globe2 },
+            ].map(option => (
+              <button key={option.value} type="button" onClick={() => setType(option.value)} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '8px 11px', borderRadius: 9, border: `1px solid ${type === option.value ? 'rgba(139,92,246,0.42)' : 'rgba(255,255,255,0.08)'}`, background: type === option.value ? 'rgba(139,92,246,0.16)' : 'rgba(255,255,255,0.025)', color: T.textPrimary, fontSize: 11, cursor: 'pointer' }}>
+                <option.Icon size={13} />{option.label}
+              </button>
+            ))}
+          </div>
+          <input autoFocus value={name} onChange={event => setName(event.target.value)} placeholder="Link name" aria-label="Quick link name" maxLength={48} style={quickLinkInputStyle} />
+          <div style={{ display: 'flex', gap: 8, minWidth: 0 }}>
+            <input value={target} onChange={event => setTarget(event.target.value)} placeholder={type === 'url' ? 'https://example.com' : 'Path to application'} aria-label={type === 'url' ? 'Website URL' : 'Application path'} style={{ ...quickLinkInputStyle, flex: 1, minWidth: 0 }} />
+            {type === 'app' && <button type="button" onClick={chooseApp} title="Browse for an application" style={quickLinkSecondaryButtonStyle}><FolderOpen size={14} /> Browse</button>}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <button type="button" onClick={closeForm} style={quickLinkSecondaryButtonStyle}>Cancel</button>
+            <button type="submit" style={quickLinkPrimaryButtonStyle}><Plus size={13} /> Save link</button>
+          </div>
+        </form>
+      )}
+
+      {links.length ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 12 }}>
+          {links.map(link => {
+            const Icon = link.type === 'url' ? Globe2 : AppWindow
+            let detail = link.target
+            if (link.type === 'url') {
+              try { detail = new URL(link.target).hostname } catch {}
+            }
+            return (
+              <div key={link.id} className="aos-widget-card" style={{ minWidth: 0, display: 'grid', gridTemplateColumns: '38px minmax(0, 1fr) auto', alignItems: 'center', gap: 10, padding: 12, borderRadius: 13, background: 'linear-gradient(145deg, rgba(255,255,255,0.045), rgba(11,16,34,0.32))', border: '1px solid rgba(255,255,255,0.075)' }}>
+                <div style={{ width: 38, height: 38, display: 'grid', placeItems: 'center', borderRadius: 11, color: link.type === 'url' ? T.blue : T.purple, background: link.type === 'url' ? 'rgba(91,140,255,0.12)' : 'rgba(139,92,246,0.14)', border: '1px solid rgba(255,255,255,0.07)' }}>
+                  <Icon size={17} />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div title={link.name} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 600, color: T.textPrimary }}>{link.name}</div>
+                  <div title={link.target} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 4, fontSize: 10, color: T.textDim }}>{detail}</div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <button type="button" onClick={() => launchLink(link)} title={`Open ${link.name}`} aria-label={`Open ${link.name}`} style={quickLinkIconButtonStyle}><ExternalLink size={14} /></button>
+                  <button type="button" onClick={() => onChange(links.filter(item => item.id !== link.id))} title={`Remove ${link.name}`} aria-label={`Remove ${link.name}`} style={{ ...quickLinkIconButtonStyle, color: '#fca5a5' }}><Trash2 size={14} /></button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        <div style={{ padding: '20px 16px', borderRadius: 14, border: '1px dashed rgba(255,255,255,0.11)', color: T.textMuted, fontSize: 12, textAlign: 'center' }}>
+          Add your favorite apps and websites for one-click access.
+        </div>
+      )}
+    </Section>
+  )
+}
+
+const quickLinkInputStyle = {
+  width: '100%', minHeight: 38, padding: '9px 11px', borderRadius: 9,
+  border: '1px solid rgba(255,255,255,0.09)', outline: 'none',
+  background: 'rgba(255,255,255,0.035)', color: T.textPrimary, fontSize: 12,
+}
+
+const quickLinkSecondaryButtonStyle = {
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+  padding: '8px 10px', borderRadius: 9, border: '1px solid rgba(255,255,255,0.09)',
+  background: 'rgba(255,255,255,0.04)', color: T.textMuted, fontSize: 11,
+  cursor: 'pointer', whiteSpace: 'nowrap',
+}
+
+const quickLinkPrimaryButtonStyle = {
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+  padding: '8px 11px', borderRadius: 9, border: '1px solid rgba(139,92,246,0.35)',
+  background: 'rgba(139,92,246,0.17)', color: T.textPrimary, fontSize: 11, cursor: 'pointer',
+}
+
+const quickLinkIconButtonStyle = {
+  width: 28, height: 28, display: 'grid', placeItems: 'center', borderRadius: 8,
+  border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.035)',
+  color: T.textMuted, cursor: 'pointer',
+}
+
 function Section({ title, icon, action, onAction, delay = 0, children }) {
   return (
     <div className="aos-fade-up" style={{ animationDelay: `${delay}ms` }}>
