@@ -1,3 +1,5 @@
+import { getDirectWebUrl, resolveWebTarget } from './webSearch'
+
 const SITE_ALIASES = {
   youtube: 'https://www.youtube.com',
   'you tube': 'https://www.youtube.com',
@@ -107,8 +109,7 @@ function looksLikeDomain(text) {
 
 function serviceLookupUrl(target) {
   const cleaned = stripBrowserWords(target)
-  if (looksLikeDomain(cleaned)) return `https://${cleaned}`
-  return `https://www.google.com/search?btnI=1&q=${encodeURIComponent(cleaned)}`
+  return resolveWebTarget(cleaned).url
 }
 
 function scoreMatch(query, target) {
@@ -212,10 +213,21 @@ export function getWakeResponse() {
   return WAKE_RESPONSE
 }
 
-export function parseVoiceCommand(rawText, context = {}) {
+export function parseVoiceCommand(rawText, context = {}, { strict = false } = {}) {
   const original = String(rawText || '').trim()
   if (WAKE_ONLY.test(normalize(original))) {
     return { type: 'wake', response: WAKE_RESPONSE, spoken: original }
+  }
+
+  const directCandidate = original
+    .replace(POLITE_PREFIX, '')
+    .replace(/^(?:open|launch|visit|browse to|go to)\s+/i, '')
+    .replace(/\s+(?:in|on)\s+(?:(?:google\s+)?chrome|(?:(?:microsoft|ms)\s+)?edge)$/i, '')
+    .trim()
+  const directUrl = getDirectWebUrl(directCandidate)
+  if (directUrl) {
+    const edge = isEdgeRequest(original)
+    return { type: edge ? 'edge' : 'chrome', url: directUrl, response: 'Opening in your browser.' }
   }
 
   const text = stripWakePhrase(original)
@@ -280,12 +292,12 @@ export function parseVoiceCommand(rawText, context = {}) {
     if (fileName) return { type: 'open-file', name: fileName, response: `Searching for ${fileName}.` }
   }
 
-  const searchMatch = normalized.match(/^(?:search|find) (.+?)(?: (?:in|on) (?:(google )?chrome|(?:microsoft |ms )?edge))?$/)
+  const searchMatch = normalized.match(/^(?:search(?: for)?|find) (.+?)(?: (?:in|on) (?:(google )?chrome|(?:microsoft |ms )?edge))?$/)
   if (searchMatch?.[1]) {
     const edgeSearch = isEdgeRequest(normalized)
     return {
       type: edgeSearch ? 'edge' : 'chrome',
-      url: `https://www.google.com/search?q=${encodeURIComponent(searchMatch[1])}`,
+      url: resolveWebTarget(searchMatch[1]).url,
       response: edgeSearch ? 'Searching in Edge.' : 'Searching in Chrome.',
     }
   }
@@ -316,7 +328,7 @@ export function parseVoiceCommand(rawText, context = {}) {
   const appMatch = bestLibraryMatch(target, apps, 'app')
   const gameMatch = bestLibraryMatch(target, games, 'game')
   const libraryMatch = [appMatch, gameMatch].filter(Boolean).sort((a, b) => b.score - a.score)[0]
-  if (libraryMatch?.score > 0.45) {
+  if (libraryMatch?.score > (strict ? 0.72 : 0.45)) {
     return { type: 'launch-library', item: libraryMatch.item, response: `Opening ${libraryMatch.item.name}.` }
   }
 
@@ -336,9 +348,16 @@ export function parseVoiceCommand(rawText, context = {}) {
     return { type: 'launch-library', item: recentLaunches[0], response: `Resuming ${recentLaunches[0].name}.` }
   }
 
+  if (strict) {
+    return {
+      type: 'clarify',
+      response: `I heard “${original}”, but couldn't match it to a clear command. Please repeat or rephrase it.`,
+    }
+  }
+
   return {
     type: 'chrome',
-    url: `https://www.google.com/search?q=${encodeURIComponent(original)}`,
+    url: resolveWebTarget(original).url,
     response: 'Searching.',
   }
 }

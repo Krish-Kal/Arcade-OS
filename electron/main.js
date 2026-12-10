@@ -26,6 +26,8 @@ const isDev = !app.isPackaged
 const dataPath = path.join(app.getPath('userData'), 'arcade-os-data.json')
 
 let mainWindow = null
+let activeVoiceCapture = null
+let activeVoiceCaptureCancelled = false
 
 function iconPath() {
   return path.join(__dirname, '../public/icons/icon.png')
@@ -583,32 +585,67 @@ function listenWithWindowsSpeech() {
       resolve({ success: false, error: 'Voice recognition fallback is only available on Windows.' })
       return
     }
+    if (activeVoiceCapture) {
+      resolve({ success: false, error: 'Voice capture is already running.' })
+      return
+    }
 
+    const startedAt = Date.now()
+    console.info('[VAULT voice] microphone capture started', { engine: 'Windows SAPI' })
     const script = [
-      'Add-Type -AssemblyName System.Speech',
-      '$recognizer = New-Object System.Speech.Recognition.SpeechRecognitionEngine',
-      '$recognizer.SetInputToDefaultAudioDevice()',
-      '$grammar = New-Object System.Speech.Recognition.DictationGrammar',
-      '$recognizer.LoadGrammar($grammar)',
-      '$result = $recognizer.Recognize([TimeSpan]::FromSeconds(7))',
-      'if ($result -and $result.Text) { Write-Output $result.Text }',
-      '$recognizer.Dispose()',
-    ].join('; ')
+      "$ErrorActionPreference = 'Stop'",
+      '$recognizer = $null',
+      'try {',
+      '  Add-Type -AssemblyName System.Speech',
+      '  $recognizers = [System.Speech.Recognition.SpeechRecognitionEngine]::InstalledRecognizers()',
+      "  $recognizerInfo = $recognizers | Where-Object { $_.Culture.Name -eq 'en-IN' } | Select-Object -First 1",
+      "  if (-not $recognizerInfo) { $recognizerInfo = $recognizers | Where-Object { $_.Culture.Name -eq 'en-US' } | Select-Object -First 1 }",
+      "  if (-not $recognizerInfo) { $recognizerInfo = $recognizers | Where-Object { $_.Culture.TwoLetterISOLanguageName -eq 'en' } | Select-Object -First 1 }",
+      "  if (-not $recognizerInfo) { throw 'No English Windows speech recognizer is installed.' }",
+      '  $recognizer = New-Object System.Speech.Recognition.SpeechRecognitionEngine',
+      '  $recognizerInfo = $recognizer.RecognizerInfo',
+      "  if ($recognizerInfo.Culture.TwoLetterISOLanguageName -ne 'en') { throw 'The Windows default speech recognizer is not English.' }",
+      '  $recognizer.InitialSilenceTimeout = [TimeSpan]::FromSeconds(8)',
+      '  $recognizer.BabbleTimeout = [TimeSpan]::FromSeconds(4)',
+      '  $recognizer.EndSilenceTimeout = [TimeSpan]::FromSeconds(1.8)',
+      '  $recognizer.EndSilenceTimeoutAmbiguous = [TimeSpan]::FromSeconds(2.2)',
+      '  $recognizer.SetInputToDefaultAudioDevice()',
+      '  $grammar = New-Object System.Speech.Recognition.DictationGrammar',
+      '  $recognizer.LoadGrammar($grammar)',
+      '  $result = $recognizer.Recognize([TimeSpan]::FromSeconds(8))',
+      "  if ($result -and $result.Text) { @{ success = $true; transcript = $result.Text.Trim(); confidence = [Math]::Round([double]$result.Confidence, 3); culture = $recognizerInfo.Culture.Name; engine = 'Windows SAPI' } | ConvertTo-Json -Compress }",
+      "  else { @{ success = $false; error = 'No speech detected. Please try again.'; culture = $recognizerInfo.Culture.Name; engine = 'Windows SAPI' } | ConvertTo-Json -Compress }",
+      "} catch { $message = $_.Exception.Message; if ($message -match 'Access is denied|E_ACCESSDENIED') { $message = 'Windows blocked speech recognition. Check microphone access and Windows Speech privacy settings.' }; $culture = if ($recognizerInfo) { $recognizerInfo.Culture.Name } else { $null }; @{ success = $false; error = $message; culture = $culture; engine = 'Windows SAPI' } | ConvertTo-Json -Compress }",
+      'finally { if ($recognizer) { $recognizer.Dispose() } }',
+    ].join('\n')
 
-    execFile(
+    const child = execFile(
       'powershell.exe',
       ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],
-      { windowsHide: true, timeout: 10000 },
+      { windowsHide: true, timeout: 30000 },
       (error, stdout) => {
-        if (error) { resolve({ success: false, error: error.message }); return }
-        const transcript = String(stdout || '').trim()
-        resolve(
-          transcript
-            ? { success: true, transcript }
-            : { success: false, error: 'No speech detected.' }
-        )
+        const latencyMs = Date.now() - startedAt
+        const wasCancelled = activeVoiceCapture === child && activeVoiceCaptureCancelled
+        if (activeVoiceCapture === child) {
+          activeVoiceCapture = null
+          activeVoiceCaptureCancelled = false
+        }
+        let result
+        try { result = JSON.parse(String(stdout || '').trim()) } catch {}
+        if (!result) result = { success: false, error: wasCancelled ? 'Listening cancelled.' : error?.message || 'Speech capture returned no result.', engine: 'Windows SAPI' }
+        const diagnostic = { engine: result.engine || 'Windows SAPI', culture: result.culture || null, confidence: Number.isFinite(result.confidence) ? result.confidence : null, latencyMs }
+        if (wasCancelled) {
+          console.info('[VAULT voice] microphone capture cancelled', { ...diagnostic, latencyMs })
+        } else if (result.success) {
+          console.info('[VAULT voice] recognition complete', { ...diagnostic, transcriptLength: String(result.transcript || '').length })
+        } else {
+          console.warn('[VAULT voice] recognition failed', { ...diagnostic, error: result.error })
+        }
+        resolve({ ...result, ...diagnostic })
       }
     )
+    activeVoiceCapture = child
+    activeVoiceCaptureCancelled = false
   })
 }
 
@@ -691,6 +728,13 @@ ipcMain.handle('ai:openInEdge', async (_, url) => {
 ipcMain.handle('ai:listenOnce', async () => {
   try { return await listenWithWindowsSpeech() }
   catch (err) { return { success: false, error: err.message } }
+})
+
+ipcMain.handle('ai:cancelListen', () => {
+  if (!activeVoiceCapture) return { success: true }
+  activeVoiceCaptureCancelled = true
+  activeVoiceCapture.kill()
+  return { success: true }
 })
 
 ipcMain.handle('ai:openApp', async (_, rawName) => {
@@ -1065,6 +1109,18 @@ function startSystemMonitor() {
 
 startSystemMonitor()
 ipcMain.handle('system:info', () => cachedSystem)
+ipcMain.handle('system:openCalendar', async () => {
+  if (process.platform !== 'win32') {
+    return { success: false, error: 'Windows Calendar is only available on Windows.' }
+  }
+
+  try {
+    await shell.openExternal('outlookcal:')
+    return { success: true }
+  } catch (err) {
+    return { success: false, error: err.message || 'Could not open the Windows calendar.' }
+  }
+})
 
 /* ══════════════════════════════════════════════════════════════
    APP READY

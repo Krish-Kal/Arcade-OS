@@ -2,9 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Mic, Search, Sparkles, X } from 'lucide-react'
 import { useStore } from '../store/useStore'
 import { getCommandSuggestions, parseVoiceCommand } from '../ai/voiceCommandEngine'
+import { openExternalUrl } from '../ai/webSearch'
 
 const isElectron = typeof window !== 'undefined' && window.arcadeOS
 const SpeechRecognition = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition)
+const hasElectronVoice = typeof window !== 'undefined' && typeof window.arcadeOS?.ai?.listenOnce === 'function'
 
 function speak(text) {
   if (!text || typeof window === 'undefined' || !window.speechSynthesis) return
@@ -31,9 +33,12 @@ export default function AmbientCommandLayer() {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [voiceSupported] = useState(Boolean(SpeechRecognition))
-  const voiceAvailable = voiceSupported || (isElectron && Boolean(window.arcadeOS.ai?.listenOnce))
+  const voiceAvailable = voiceSupported || hasElectronVoice
   const recognitionRef = useRef(null)
   const listeningRef = useRef(false)
+  const voiceStartedAtRef = useRef(0)
+  const voiceRequestRef = useRef(0)
+  const desktopVoiceErrorRef = useRef('')
 
   const suggestions = useMemo(() => getCommandSuggestions({ apps, games, commandHistory }), [apps, games, commandHistory])
 
@@ -60,10 +65,16 @@ export default function AmbientCommandLayer() {
     const recognition = new SpeechRecognition()
     recognition.continuous = false
     recognition.interimResults = false
-    recognition.lang = 'en-US'
+    const preferredLanguage = typeof navigator !== 'undefined' && /^en(-|$)/i.test(navigator.language || '')
+      ? navigator.language
+      : 'en-IN'
+    recognition.lang = preferredLanguage
+    recognition.maxAlternatives = 3
 
     recognition.onstart = () => {
       listeningRef.current = true
+      voiceStartedAtRef.current = Date.now()
+      console.info('[VAULT voice] microphone capture started', { engine: 'Web Speech', language: recognition.lang })
       setAICommandState({ listening: true, response: 'Listening.' })
     }
 
@@ -72,24 +83,69 @@ export default function AmbientCommandLayer() {
       setAICommandState({ listening: false })
     }
 
-    recognition.onerror = () => {
+    recognition.onerror = (event) => {
+      if (!listeningRef.current) return
       listeningRef.current = false
-      setAICommandState({ listening: false, processing: false, response: 'Voice unavailable.' })
+      console.warn('[VAULT voice] browser recognition failed', { engine: 'Web Speech', error: event?.error || 'unknown', latencyMs: voiceStartedAtRef.current ? Date.now() - voiceStartedAtRef.current : null })
+      const messages = {
+        'not-allowed': 'Microphone access was denied.',
+        'service-not-allowed': 'Speech recognition is blocked by this browser.',
+        'audio-capture': 'No microphone was found.',
+        network: 'Speech recognition service is unavailable.',
+        'no-speech': 'No speech detected. Try again.',
+      }
+      const browserError = messages[event?.error] || `Voice recognition failed${event?.error ? `: ${event.error}` : '.'}`
+      const fullError = desktopVoiceErrorRef.current
+        ? `${browserError} Windows capture also failed: ${desktopVoiceErrorRef.current}`
+        : browserError
+      setAICommandState({
+        listening: false,
+        processing: false,
+        response: fullError,
+      })
     }
 
     recognition.onresult = (event) => {
-      const transcript = Array.from(event.results).map(result => result[0]?.transcript || '').join(' ').trim()
-      if (transcript) execute(transcript, true)
+      if (!listeningRef.current) return
+      const result = event.results?.[event.resultIndex] || event.results?.[0]
+      const alternative = result?.[0]
+      const transcript = String(alternative?.transcript || '').trim()
+      const confidence = Number.isFinite(alternative?.confidence) ? alternative.confidence : null
+      if (transcript) {
+        recognition.stop()
+        console.info('[VAULT voice] browser recognition complete', { engine: 'Web Speech', confidence, latencyMs: voiceStartedAtRef.current ? Date.now() - voiceStartedAtRef.current : null, transcriptLength: transcript.length })
+        execute(transcript, true, { engine: 'Web Speech', confidence })
+      } else {
+        console.warn('[VAULT voice] browser recognition returned no transcript', { engine: 'Web Speech' })
+        setAICommandState({ listening: false, processing: false, response: 'No clear speech was detected. Please try again.' })
+      }
     }
 
     recognitionRef.current = recognition
     return () => recognition.abort()
   }, [voiceSupported])
 
-  async function execute(raw, fromVoice = false) {
-    const command = parseVoiceCommand(raw, { apps, games, recentLaunches })
-    setAICommandState({ processing: true, lastCommand: raw, response: command.response || 'Working.' })
-    if (fromVoice) speak(command.response)
+  async function execute(raw, fromVoice = false, voiceMeta = {}) {
+    const confidence = Number.isFinite(voiceMeta.confidence) ? voiceMeta.confidence : null
+    const voiceDiagnostics = fromVoice ? {
+      engine: voiceMeta.engine || 'Unknown',
+      confidence,
+      culture: voiceMeta.culture || null,
+      latencyMs: voiceMeta.latencyMs ?? null,
+      capturedAt: Date.now(),
+    } : undefined
+
+    if (fromVoice && confidence !== null && confidence > 0 && confidence < 0.4) {
+      const response = `I heard “${raw}”, but the recognition confidence was low. Please repeat it.`
+      setAICommandState({ listening: false, processing: false, lastCommand: raw, voiceDiagnostics, response })
+      rememberCommand(raw, { type: 'uncertain-transcript', success: false, confidence })
+      addNotification({ type: 'warning', message: 'Speech was unclear. Please repeat the command.' })
+      speak(response)
+      return
+    }
+
+    const command = parseVoiceCommand(raw, { apps, games, recentLaunches }, { strict: fromVoice })
+    setAICommandState({ listening: false, processing: true, lastCommand: raw, voiceDiagnostics, response: command.response || 'Working.' })
 
     let result = { success: true }
     try {
@@ -97,15 +153,14 @@ export default function AmbientCommandLayer() {
         case 'wake':
           result = { success: true, type: 'wake' }
           break
+        case 'clarify':
+          result = { success: true, type: 'clarify' }
+          break
         case 'chrome':
-          result = isElectron
-            ? await window.arcadeOS.ai.openInChrome(command.url)
-            : (window.open(command.url, '_blank'), { success: true })
+          result = await openExternalUrl(command.url, 'chrome')
           break
         case 'edge':
-          result = isElectron
-            ? await window.arcadeOS.ai.openInEdge(command.url)
-            : (window.open(command.url, '_blank'), { success: true })
+          result = await openExternalUrl(command.url, 'edge')
           break
         case 'open-app':
           result = isElectron
@@ -156,35 +211,75 @@ export default function AmbientCommandLayer() {
       result = { success: false, error: err.message }
     }
 
-    const response = result.success ? (command.type === 'wake' ? command.response : 'Done.') : result.error
+    const response = result.success
+      ? (command.type === 'wake' || command.type === 'clarify' ? command.response : 'Done.')
+      : result.error
     setAICommandState({ processing: false, response })
     rememberCommand(raw, { type: command.type, success: result.success })
     addNotification({ type: result.success ? 'info' : 'warning', message: result.success ? command.response || 'Done.' : result.error })
-    if (fromVoice && command.type !== 'wake') speak(response)
+    if (fromVoice) speak(response)
     setText('')
     setOpen(false)
   }
 
   function startVoice() {
-    if (listeningRef.current) return
-    setOpen(false)
-    if (recognitionRef.current) {
-      recognitionRef.current.start()
+    if (listeningRef.current) {
+      voiceRequestRef.current += 1
+      listeningRef.current = false
+      recognitionRef.current?.abort()
+      if (hasElectronVoice) window.arcadeOS.ai.cancelListen?.().catch(() => {})
+      setAICommandState({ listening: false, processing: false, response: 'Listening cancelled.' })
       return
     }
-
-    if (isElectron && window.arcadeOS.ai?.listenOnce) {
+    setOpen(false)
+    const requestId = ++voiceRequestRef.current
+    desktopVoiceErrorRef.current = ''
+    if (hasElectronVoice) {
       listeningRef.current = true
       setAICommandState({ listening: true, response: 'Listening.' })
       window.arcadeOS.ai.listenOnce().then(result => {
+        if (requestId !== voiceRequestRef.current) return
         listeningRef.current = false
-        setAICommandState({ listening: false })
         if (result?.success && result.transcript) {
-          execute(result.transcript, true)
+          setAICommandState({ listening: false })
+          execute(result.transcript, true, result)
+          return
+        }
+        const error = result?.error || 'No speech detected. Try again.'
+        if (recognitionRef.current) {
+          desktopVoiceErrorRef.current = error
+          setAICommandState({ listening: false, response: `${error} Trying the browser microphone…` })
+          startBrowserRecognition()
         } else {
-          setAICommandState({ processing: false, response: result?.error || 'No speech detected.' })
+          setAICommandState({ listening: false, processing: false, response: error })
+        }
+      }).catch(error => {
+        if (requestId !== voiceRequestRef.current) return
+        listeningRef.current = false
+        if (recognitionRef.current) {
+          desktopVoiceErrorRef.current = error?.message || 'Desktop voice capture failed.'
+          setAICommandState({ listening: false, response: 'Desktop voice capture failed. Trying the browser microphone…' })
+          startBrowserRecognition()
+        } else {
+          setAICommandState({ listening: false, processing: false, response: error?.message || 'Desktop voice capture failed.' })
         }
       })
+      return
+    }
+
+    startBrowserRecognition()
+  }
+
+  function startBrowserRecognition() {
+    if (!recognitionRef.current || listeningRef.current) return
+    try {
+      voiceStartedAtRef.current = Date.now()
+      listeningRef.current = true
+      setAICommandState({ listening: true, response: 'Listening.' })
+      recognitionRef.current.start()
+    } catch (error) {
+      listeningRef.current = false
+      setAICommandState({ listening: false, processing: false, response: error?.message || 'Could not start voice recognition.' })
     }
   }
 
@@ -199,7 +294,7 @@ export default function AmbientCommandLayer() {
           <span>VAULT</span>
           <small>{aiCommandState.listening ? 'Listening' : aiCommandState.processing ? 'Working' : aiCommandState.response}</small>
         </div>
-        <button className="ambient-icon-btn" onClick={startVoice} disabled={!voiceAvailable} title={voiceAvailable ? 'Push to talk' : 'Voice unavailable'}>
+        <button className="ambient-icon-btn" onClick={startVoice} disabled={!voiceAvailable} title={!voiceAvailable ? 'Voice unavailable' : aiCommandState.listening ? 'Stop listening' : 'Push to talk'} aria-label={aiCommandState.listening ? 'Stop listening' : 'Start voice input'}>
           <Mic size={13} />
         </button>
         <div className="ambient-wave" aria-hidden="true">
