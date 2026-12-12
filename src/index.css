@@ -198,7 +198,7 @@ button {
   background:
     radial-gradient(circle at 16% 0%,  rgba(91, 140, 255, 0.10), transparent 32%),
     radial-gradient(circle at 84% 12%, rgba(139, 92, 246, 0.08), transparent 36%),
-    rgba(4, 5, 14, 0.22); /* ← True shell base: ~22% opacity */
+    rgba(4, 5, 14, 0.32); /* ← True shell base: ~22% opacity */
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -257,38 +257,6 @@ button {
   mask-image: radial-gradient(ellipse at 50% 18%, #000 0%, transparent 68%);
 }
 
-/* ── Vignette ────────────────────────────────────────────────── */
-.vignette {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-
-  background:
-    /* ORIGINAL TOP — UNCHANGED */
-    linear-gradient(
-      180deg,
-      rgba(2, 3, 10, 0.5),
-      rgba(2, 3, 10, 0)
-    ) !important;
-}
-
-/* ADD THIS NEW BLOCK */
-.vignette::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-
-  height: 140px;
-
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    rgba(2, 3, 10, 0.08) 58%,
-    rgba(2, 3, 10, 0.9) 100%
-  );
-}
 
 /* ══════════════════════════════════════════════════════════════
    WORKSPACE FRAME + MAIN

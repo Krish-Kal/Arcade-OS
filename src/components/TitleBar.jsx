@@ -27,7 +27,7 @@ export default function TitleBar() {
   return (
     <div style={{
       height: 'var(--titlebar-height)',
-      background: 'linear-gradient(180deg, rgba(5,7,16,0.78), rgba(5,7,16,0.36))',
+background: 'rgba(5,7,16,0.7)',
       borderBottom: '1px solid rgba(255,255,255,0.045)',
       boxShadow: '0 10px 34px rgba(0,0,0,0.18)',
       backdropFilter: 'blur(16px) saturate(122%)',

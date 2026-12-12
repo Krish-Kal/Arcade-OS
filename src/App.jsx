@@ -32,7 +32,6 @@ export default function App() {
         <div className="ambient ambient-b" />
         <div className="ambient ambient-c" />
         <div className="depth-grid" />
-        <div className="vignette" />
       </div>
 
       <TitleBar />

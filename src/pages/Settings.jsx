@@ -67,7 +67,7 @@ export default function ControlPanel() {
             type="text"
             value={greetingName}
             maxLength={32}
-            placeholder="e.g. Krish"
+            placeholder="e.g. Name"
             onChange={event => updateSettings({ greetingName: event.target.value })}
             style={styles.greetingInput}
           />

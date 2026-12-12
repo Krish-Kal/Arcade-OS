@@ -122,7 +122,7 @@ const GLOBAL_CSS = `
   }
   .aos-widget-card:hover {
     border-color: rgba(139, 92, 246, 0.24) !important;
-    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
   }
 `
 

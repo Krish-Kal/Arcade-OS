@@ -18,18 +18,20 @@ const cardStyle = {
   minHeight: 196,
   padding: 20,
   borderRadius: 15,
-  background: 'linear-gradient(145deg, rgba(255,255,255,.058) 0%, rgba(11,16,34,.32) 100%)',
-  border: '1px solid rgba(255,255,255,.085)',
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,.07), 0 8px 28px rgba(0,0,0,.28)',
+  background: 'linear-gradient(145deg, rgba(255,255,255,.055) 0%, rgba(11,16,34,.24) 100%)',
+  backdropFilter: 'blur(24px) saturate(160%)',
+  WebkitBackdropFilter: 'blur(24px) saturate(160%)',
+  border: '1px solid rgba(255,255,255,.10)',
+  boxShadow: 'inset 0 1px 0 rgba(255,255,255,.08), 0 8px 28px rgba(0,0,0,.24)',
   position: 'relative',
   display: 'flex',
   flexDirection: 'column',
 }
 
-const muted = { color: '#9AA3B2', fontSize: 11 }
+const muted = { color: '#B7C1D8', fontSize: 11 }
 const iconButton = {
   border: 0,
-  color: '#9AA3B2',
+  color: '#B7C1D8',
   background: 'transparent',
   cursor: 'pointer',
   padding: 4,
@@ -152,7 +154,7 @@ function ClockWidget(props) {
         >
           {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
         </div>
-        <div style={{ fontSize: 11, color: '#6f7a96', marginTop: 6 }}>
+        <div style={{ fontSize: 11, color: '#AAB5CC', marginTop: 6 }}>
           Local Kernel Time · IST
         </div>
       </div>
@@ -234,7 +236,7 @@ function ClockWidget(props) {
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 3, textAlign: 'center' }}>
             {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => (
-              <div key={`${day}-${index}`} style={{ color: '#8791aa', fontSize: 9, padding: '5px 0', fontWeight: 600 }}>
+              <div key={`${day}-${index}`} style={{ color: '#AAB5CC', fontSize: 10, padding: '5px 0', fontWeight: 600 }}>
                 {day}
               </div>
             ))}
@@ -356,7 +358,7 @@ function TasksWidget(props) {
                 padding: '10px 12px',
                 borderRadius: 8,
                 border: '1px dashed rgba(255,255,255,0.09)',
-                color: '#7f89a3',
+                color: '#AAB5CC',
                 fontSize: 11,
               }}
             >
@@ -596,7 +598,7 @@ function WeatherWidget(props) {
         </div>
       </div>
 
-      <div style={{ ...muted, fontSize: 10, color: '#6f7a96' }}>
+      <div style={{ ...muted, fontSize: 10, color: '#AAB5CC' }}>
         Region · Bengaluru, IN
       </div>
     </WidgetCard>
@@ -618,7 +620,7 @@ export default function HomeDashboardWidgets({ visibleWidgets, onRemove }) {
           padding: '22px 18px',
           borderRadius: 13,
           border: '1px dashed rgba(255,255,255,0.11)',
-          color: '#9AA3B2',
+          color: '#B7C1D8',
           fontSize: 12,
           textAlign: 'center',
         }}
