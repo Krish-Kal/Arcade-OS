@@ -167,8 +167,8 @@ function createWindow() {
   const platformOptions = {}
 
   if (isWindows && win11BackgroundMaterial) {
-    // Real native Acrylic — Windows 11 (DWM build ≥ 22000) only.
-    platformOptions.backgroundMaterial = 'acrylic'
+    // Keep the transparent Electron surface without Windows 11 native Acrylic.
+    // This preserves the CSS-controlled translucency used on Windows 10.
   } else if (isWindows) {
     // Windows 10: no equivalent native material API in Electron/DWM.
     // `transparent: true` below plus CSS glass is the entire story here.
