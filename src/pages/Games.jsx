@@ -31,7 +31,7 @@ const [showModal, setShowModal] = useState(false)
   const [search, setSearch] = useState('')
   const [genre, setGenre] = useState(() => localStorage.getItem('gameGenre') || 'All')
   const [sort, setSort] = useState(() => localStorage.getItem('gameSort') || 'launches')
-  const [view, setView] = useState(() => localStorage.getItem('gameView') || 'grid')
+  const [view, setView] = useState(() => useStore.getState().settings.gamesDefaultView || localStorage.getItem('gameView') || 'grid')
   const [showFilters, setShowFilters] = useState(false)
 
   const [openSort, setOpenSort] = useState(false)
@@ -167,8 +167,8 @@ if (selectedGame) {
     gap: 10,
     overflow: 'visible',
 
-    backdropFilter: 'blur(20px) saturate(150%)',
-    WebkitBackdropFilter: 'blur(20px) saturate(150%)',
+    backdropFilter: 'blur(calc(20px * var(--glass-strength, 1))) saturate(150%)',
+    WebkitBackdropFilter: 'blur(calc(20px * var(--glass-strength, 1))) saturate(150%)',
 
     background: `
       linear-gradient(

@@ -19,8 +19,8 @@ const cardStyle = {
   padding: 20,
   borderRadius: 15,
   background: 'linear-gradient(145deg, rgba(255,255,255,.075) 0%, rgba(11,16,34,.56) 100%)',
-  backdropFilter: 'blur(24px) saturate(160%)',
-  WebkitBackdropFilter: 'blur(24px) saturate(160%)',
+  backdropFilter: 'blur(calc(24px * var(--glass-strength, 1))) saturate(160%)',
+  WebkitBackdropFilter: 'blur(calc(24px * var(--glass-strength, 1))) saturate(160%)',
   border: '1px solid rgba(210,220,255,.13)',
   boxShadow: 'inset 0 1px 0 rgba(255,255,255,.10), 0 8px 28px rgba(0,0,0,.30)',
   position: 'relative',
@@ -203,7 +203,7 @@ function ClockWidget(props) {
             background: 'linear-gradient(145deg, rgba(20,26,46,.98), rgba(10,14,28,.98))',
             border: '1px solid rgba(139,156,255,.24)',
             boxShadow: '0 22px 56px rgba(0,0,0,.62), inset 0 1px rgba(255,255,255,.08)',
-            backdropFilter: 'blur(24px)',
+            backdropFilter: 'blur(calc(24px * var(--glass-strength, 1)))',
             zIndex: 30,
           }}
         >
@@ -684,7 +684,7 @@ export function CustomizeWidgets({ visibleWidgets, onToggle, onRestore }) {
             background: 'rgba(11, 15, 30, 0.97)',
             border: '1px solid rgba(139, 92, 246, 0.22)',
             boxShadow: '0 18px 46px rgba(0,0,0,.55)',
-            backdropFilter: 'blur(24px)',
+            backdropFilter: 'blur(calc(24px * var(--glass-strength, 1)))',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>

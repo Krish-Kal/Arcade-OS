@@ -26,7 +26,7 @@ const [selectedApp, setSelectedApp] = useState(null)
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [category, setCategory] = useState(() => localStorage.getItem('apps_category') || 'All')
   const [sort, setSort] = useState(() => localStorage.getItem('apps_sort') || 'launches')
-  const [view, setView] = useState(() => localStorage.getItem('apps_view') || 'grid')
+  const [view, setView] = useState(() => useStore.getState().settings.appsDefaultView || localStorage.getItem('apps_view') || 'grid')
 
   const [showFilters, setShowFilters] = useState(false)
 
@@ -128,8 +128,8 @@ const [selectedApp, setSelectedApp] = useState(null)
   gap: 10,
   overflow: 'visible',
 
-  backdropFilter: 'blur(20px) saturate(150%)',
-  WebkitBackdropFilter: 'blur(20px) saturate(150%)',
+  backdropFilter: 'blur(calc(20px * var(--glass-strength, 1))) saturate(150%)',
+  WebkitBackdropFilter: 'blur(calc(20px * var(--glass-strength, 1))) saturate(150%)',
 
   background: `
     linear-gradient(

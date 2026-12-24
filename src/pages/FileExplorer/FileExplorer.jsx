@@ -970,6 +970,7 @@ const SortableHeader = React.memo(function SortableHeader({ label, field, sortBy
 export default function FileExplorer() {
   const addGame = useStore(state => state.addGame)
   const addApp = useStore(state => state.addApp)
+  const showHiddenFiles = useStore(state => Boolean(state.settings.showHiddenFiles))
   const initExplorer = useFileExplorerStore(state => state.initExplorer)
   const navigateTo = useFileExplorerStore(state => state.navigateTo)
   const refreshCurrentDirectory = useFileExplorerStore(state => state.refreshCurrentDirectory)
@@ -986,6 +987,7 @@ export default function FileExplorer() {
   const setSidebarCollapsed = useFileExplorerStore(state => state.setSidebarCollapsed)
   const setSidebarWidth = useFileExplorerStore(state => state.setSidebarWidth)
   const currentPath = useFileExplorerStore(state => state.currentPath)
+  const explorerInitialized = useFileExplorerStore(state => state.initialized)
   const entries = useFileExplorerStore(state => state.directoryMap[safePath(state.currentPath)] || [])
   const history = useFileExplorerStore(state => state.history)
   const historyIndex = useFileExplorerStore(state => state.historyIndex)
@@ -1096,6 +1098,12 @@ export default function FileExplorer() {
   useEffect(() => {
     initExplorer()
   }, [initExplorer])
+
+  useEffect(() => {
+    if (explorerInitialized && currentPath) {
+      navigateTo(currentPath, { force: true, skipRecent: true })
+    }
+  }, [showHiddenFiles, explorerInitialized])
 
   // Cleanup RAF on unmount
   useEffect(() => {
@@ -2384,7 +2392,7 @@ export default function FileExplorer() {
           position: 'absolute', right: 18, bottom: 40, width: 240,
           maxWidth: 'calc(100% - 32px)', padding: '12px 14px', borderRadius: 16,
           border: '1px solid rgba(124,58,237,0.22)', background: 'rgba(11,18,32,0.92)',
-          backdropFilter: 'blur(12px)', boxShadow: '0 12px 32px rgba(0,0,0,0.35)',
+          backdropFilter: 'blur(calc(12px * var(--glass-strength, 1)))', boxShadow: '0 12px 32px rgba(0,0,0,0.35)',
             color: '#F0F3FA', zIndex: 12, willChange: 'transform', contain: 'layout style paint',
           animation: previewPanelClosing ? 'previewPanelExit 0.15s ease forwards' : 'previewPanelEnter 0.16s ease-out forwards',
           pointerEvents: previewPanelClosing ? 'none' : 'auto',
@@ -2440,7 +2448,7 @@ export default function FileExplorer() {
             position: 'fixed', top: contextMenu.y, left: contextMenu.x,
             minWidth: 192, background: 'rgba(9,14,28,0.96)',
             border: '1px solid rgba(124,58,237,0.25)', borderRadius: 14,
-            backdropFilter: 'blur(12px)',
+            backdropFilter: 'blur(calc(12px * var(--glass-strength, 1)))',
             boxShadow: '0 16px 40px rgba(0,0,0,0.4), 0 0 0 1px rgba(124,58,237,0.08)',
             zIndex: 9999, overflow: 'hidden',
             animation: 'menuFadeIn 0.12s ease', padding: '4px 0',
@@ -2517,7 +2525,7 @@ export default function FileExplorer() {
             position: 'fixed', top: sortSubmenu.y, left: sortSubmenu.x,
             width: SORT_SUBMENU_WIDTH, background: 'rgba(9,14,28,0.96)',
             border: '1px solid rgba(124,58,237,0.25)', borderRadius: 14,
-            backdropFilter: 'blur(12px)',
+            backdropFilter: 'blur(calc(12px * var(--glass-strength, 1)))',
             boxShadow: '0 16px 40px rgba(0,0,0,0.4), 0 0 0 1px rgba(124,58,237,0.08)',
             zIndex: 10000, overflow: 'hidden',
             animation: 'menuFadeIn 0.12s ease', padding: '4px 0',

@@ -16,6 +16,10 @@ function getAudioCtx() {
 
 function playHoverSound() {
   try {
+    const soundSettings = useStore.getState().settings
+    if (soundSettings.uiSoundsEnabled === false) return
+    const volume = Math.max(0, Math.min(100, Number(soundSettings.uiSoundVolume ?? 35))) / 100
+    if (!volume) return
     const ctx = getAudioCtx()
 
     // 🔥 IMPORTANT: resume context (fixes silent audio in many browsers)
@@ -34,7 +38,7 @@ function playHoverSound() {
     osc.frequency.exponentialRampToValueAtTime(600, now + 0.12)
 
     gain.gain.setValueAtTime(0.0001, now)
-    gain.gain.exponentialRampToValueAtTime(0.25, now + 0.01) // 🔥 MUCH louder
+    gain.gain.exponentialRampToValueAtTime(0.25 * volume, now + 0.01) // 🔥 MUCH louder
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14)
 
     osc.connect(gain)
@@ -52,7 +56,7 @@ function playHoverSound() {
     sub.frequency.exponentialRampToValueAtTime(90, now + 0.12)
 
     subGain.gain.setValueAtTime(0.0001, now)
-    subGain.gain.exponentialRampToValueAtTime(0.18, now + 0.02)
+    subGain.gain.exponentialRampToValueAtTime(0.18 * volume, now + 0.02)
     subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14)
 
     sub.connect(subGain)
@@ -444,8 +448,8 @@ export default React.memo(function AppCard({
             zIndex: 9999999,
             pointerEvents: 'auto',
             background: 'rgba(10, 12, 20, 0.96)',
-            backdropFilter: 'blur(24px)',
-            WebkitBackdropFilter: 'blur(24px)',
+            backdropFilter: 'blur(calc(24px * var(--glass-strength, 1)))',
+            WebkitBackdropFilter: 'blur(calc(24px * var(--glass-strength, 1)))',
             borderRadius: 16,
             border: '1px solid rgba(139,92,246,0.22)',
             overflow: 'hidden',

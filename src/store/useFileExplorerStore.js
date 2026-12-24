@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { useStore } from './useStore'
 
 const isElectron = typeof window !== 'undefined' && window.arcadeOS
 
@@ -35,14 +36,13 @@ function getParentPath(targetPath) {
   return (normalized.startsWith('/') ? '/' : '') + parts.join('/')
 }
 
-function cleanEntries(list) {
+function cleanEntries(list, showHiddenFiles = false) {
   return (Array.isArray(list) ? list : []).filter((entry) => {
     if (!entry || typeof entry !== 'object') return false
     const name = safeName(entry.name)
     const lower = name.toLowerCase()
-    if (entry.hidden === true || entry.isHidden === true || entry.attributes?.hidden === true) return false
-    if (name.startsWith('.')) return false
-    if (HIDDEN_FOLDERS.some((item) => lower.includes(item))) return false
+    const hidden = entry.hidden === true || entry.isHidden === true || entry.attributes?.hidden === true || name.startsWith('.') || HIDDEN_FOLDERS.some((item) => lower.includes(item))
+    if (hidden && !showHiddenFiles) return false
     return true
   })
 }
@@ -62,7 +62,7 @@ async function readDirectory(pathValue) {
   if (!pathValue) return []
   if (!isElectron) return cleanEntries(DEMO_ENTRIES)
   const entries = await window.arcadeOS.fs.readDir(pathValue)
-  return cleanEntries(entries)
+  return cleanEntries(entries, Boolean(useStore.getState().settings.showHiddenFiles))
 }
 
 function buildDemoSystemPaths() {

@@ -72,6 +72,14 @@ const createSettingsSlice = (set) => ({
     quickLinks: [],
     aiApiKey: '',
     aiProvider: 'openai',
+    wallpaperDim: 0,
+    glassStrength: 50,
+    launchPage: 'last',
+    appsDefaultView: 'grid',
+    gamesDefaultView: 'grid',
+    showHiddenFiles: false,
+    uiSoundsEnabled: true,
+    uiSoundVolume: 35,
   },
 
   updateSettings: (patch) =>

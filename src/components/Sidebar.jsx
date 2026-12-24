@@ -49,8 +49,8 @@ export default function Sidebar() {
         linear-gradient(180deg, #070A12 0%, #0B1020 50%, #05070F 100%)
       `,
 
-      backdropFilter: 'blur(24px)',
-      WebkitBackdropFilter: 'blur(24px)',
+      backdropFilter: 'blur(calc(24px * var(--glass-strength, 1)))',
+      WebkitBackdropFilter: 'blur(calc(24px * var(--glass-strength, 1)))',
 
       borderRight: '1px solid rgba(255,255,255,0.06)',
       boxShadow: 'inset -1px 0 0 rgba(255,255,255,0.03)',

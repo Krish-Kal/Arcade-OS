@@ -955,8 +955,8 @@ export function GlassPanel({ delay = 0, className = '', style = {}, children }) 
           ),
           rgba(11,16,34,0.32)
         `,
-        backdropFilter: 'blur(28px) saturate(158%) brightness(1.07)',
-        WebkitBackdropFilter: 'blur(28px) saturate(158%) brightness(1.07)',
+        backdropFilter: 'blur(calc(28px * var(--glass-strength, 1))) saturate(158%) brightness(1.07)',
+        WebkitBackdropFilter: 'blur(calc(28px * var(--glass-strength, 1))) saturate(158%) brightness(1.07)',
         border: '1px solid rgba(255,255,255,0.08)',
         boxShadow: `
           inset 0 1px 0 rgba(255,255,255,0.07),

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react'
+import React, { Suspense, lazy, useEffect, useRef } from 'react'
 import { useStore } from './store/useStore'
 import TitleBar from './components/TitleBar'
 import Sidebar from './components/Sidebar'
@@ -24,6 +24,27 @@ const PAGES = {
 
 export default function App() {
  const activePage = useStore(state => state.activePage)
+  const settings = useStore(state => state.settings)
+  const setActivePage = useStore(state => state.setActivePage)
+  const startupPageApplied = useRef(false)
+
+  useEffect(() => {
+    const applyStartupPage = () => {
+      if (startupPageApplied.current) return
+      startupPageApplied.current = true
+      const page = useStore.getState().settings.launchPage
+      if (page && page !== 'last') setActivePage(page)
+    }
+    if (useStore.persist.hasHydrated()) applyStartupPage()
+    else return useStore.persist.onFinishHydration(applyStartupPage)
+  }, [setActivePage])
+
+  useEffect(() => {
+    const root = document.documentElement
+    root.style.setProperty('--wallpaper-dim', String(Math.max(0, Math.min(60, Number(settings.wallpaperDim) || 0)) / 100))
+    root.style.setProperty('--glass-strength', String(0.5 + Math.max(0, Math.min(100, Number(settings.glassStrength ?? 50))) / 100))
+  }, [settings.wallpaperDim, settings.glassStrength])
+
   const PageComponent = PAGES[activePage] || Home
   return (
     <div className="app-shell">
