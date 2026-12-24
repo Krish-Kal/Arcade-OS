@@ -32,8 +32,8 @@
   /* ── Text Hierarchy ─────────────────────────────────────────── */
   --text-primary: #f0f2ff;
   --text-secondary: #aab0d6;
-  --text-muted: #6c7399;
-  --text-dim: #3b4166;
+  --text-muted: #AAB5C8;
+  --text-dim: #8491A8;
 
   /* ── Borders ────────────────────────────────────────────────── */
   --border-subtle:  rgba(255, 255, 255, 0.035);
@@ -486,11 +486,11 @@ background:
   gap: 12px;
   min-height: 56px;
   padding: 8px 18px;
-  border: 1px solid rgba(216, 224, 255, 0.16);
+  border: 1px solid rgba(216, 224, 255, 0.23);
   border-radius: 18px;
   overflow: hidden;
-  background: linear-gradient(115deg, rgba(255,255,255,0.09), rgba(20,26,50,0.30) 55%, rgba(11,16,34,0.35));
-  box-shadow: 0 12px 36px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.13), inset 0 0 0 1px rgba(255,255,255,0.025);
+  background: linear-gradient(115deg, rgba(255,255,255,0.10), rgba(20,26,50,0.48) 55%, rgba(11,16,34,0.56));
+  box-shadow: 0 12px 36px rgba(0,0,0,0.34), inset 0 1px 0 rgba(255,255,255,0.16), inset 0 0 0 1px rgba(255,255,255,0.035);
   backdrop-filter: blur(22px) saturate(155%);
   -webkit-backdrop-filter: blur(22px) saturate(155%);
   transition: border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
@@ -508,18 +508,18 @@ background:
   padding: 0 16px;
   border: 1px solid rgba(255,255,255,0.13);
   border-radius: 15px;
-  background: linear-gradient(145deg, rgba(255,255,255,0.075), rgba(11,16,34,0.48));
+  background: linear-gradient(145deg, rgba(255,255,255,0.09), rgba(11,16,34,0.62));
   color: var(--text-muted);
   font: inherit;
   font-size: 12px;
   backdrop-filter: blur(22px) saturate(155%);
   -webkit-backdrop-filter: blur(22px) saturate(155%);
-  opacity: 0.68;
+  opacity: 0.82;
   cursor: not-allowed;
 }
 
 .aos-spotlight:focus-within {
-  background: linear-gradient(115deg, rgba(255,255,255,0.10), rgba(20,26,50,0.42) 55%, rgba(11,16,34,0.48));
+  background: linear-gradient(115deg, rgba(255,255,255,0.12), rgba(20,26,50,0.56) 55%, rgba(11,16,34,0.64));
   border-color: rgba(156, 139, 255, 0.52);
   box-shadow: 0 14px 42px rgba(0,0,0,0.38), 0 0 0 2px rgba(139,92,246,0.13), 0 0 30px rgba(91,140,255,0.15);
 }
@@ -533,12 +533,13 @@ background:
   outline: 0;
   background: transparent;
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 500;
   line-height: 1.4;
   padding: 5px 0;
 }
 
-.aos-spotlight input::placeholder { color: rgba(154,163,178,0.68); }
+.aos-spotlight input::placeholder { color: rgba(202,211,228,0.78); }
 .spotlight-shortcut {
   display: inline-flex;
   align-items: center;
@@ -551,7 +552,7 @@ background:
   border: 1px solid rgba(255,255,255,0.12);
   border-radius: 7px;
   background: rgba(255,255,255,0.055);
-  color: rgba(214,221,245,0.68);
+  color: rgba(226,232,246,0.82);
   font-size: 11px;
   font-weight: 600;
   font-family: var(--font-mono);
@@ -581,7 +582,7 @@ background:
   overflow: hidden;
   border: 1px solid rgba(192, 199, 255, 0.17);
   border-radius: 17px;
-  background: linear-gradient(140deg, rgba(40,49,82,0.58), rgba(9,13,29,0.68));
+  background: linear-gradient(140deg, rgba(40,49,82,0.70), rgba(9,13,29,0.80));
   box-shadow: 0 26px 74px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255,255,255,0.10), 0 0 34px rgba(104,119,255,0.08);
   color: var(--text-primary);
   text-align: left;
@@ -604,7 +605,7 @@ background:
   min-width: 0;
   gap: 8px;
   padding: 13px 18px 9px;
-  color: rgba(207,214,239,0.78);
+  color: rgba(225,231,248,0.92);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.09em;
@@ -617,7 +618,7 @@ background:
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: rgba(154,163,178,0.55);
+  color: rgba(190,199,218,0.78);
   font-size: 8px;
   letter-spacing: 0.06em;
 }

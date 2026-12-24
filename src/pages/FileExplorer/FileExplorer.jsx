@@ -111,21 +111,17 @@ function getFolderStyle(entry, hovered, active, recentPaths = []) {
   const children = safeEntry.children
   const isGameFolder = isDir && GAME_KEYWORDS.some(k => path.includes(k) || name.includes(k))
   const isEmpty = isDir && (children === undefined || (Array.isArray(children) && children.length === 0))
-  const baseColor = isEmpty ? '#7c8ea0' : isGameFolder ? '#c084fc' : '#a78bfa'
+  const baseColor = isEmpty ? '#8492a3' : isGameFolder ? '#c0a6ee' : '#aeb9c8'
   const color = active
-    ? (isEmpty ? '#9bafc4' : isGameFolder ? '#d8b4fe' : '#c4b5fd')
+    ? (isEmpty ? '#b3c0ce' : isGameFolder ? '#d4c2f3' : '#d0d8e2')
     : hovered
-      ? (isEmpty ? '#8fa3b8' : isGameFolder ? '#cb96fd' : '#b4a0fb')
+      ? (isEmpty ? '#9eacbc' : isGameFolder ? '#cbb6ec' : '#c1cad6')
       : baseColor
-  const glowIntensity = active ? 10 : hovered ? 8 : 0
-  const glowOpacity = active ? 0.45 : hovered ? 0.35 : 0
   const primaryGlow = active || hovered
-    ? isGameFolder
-      ? `drop-shadow(0 0 ${glowIntensity}px rgba(124,58,237,${glowOpacity}))`
-      : `drop-shadow(0 0 ${glowIntensity * 0.6}px rgba(124,58,237,${glowOpacity * 0.5}))`
+    ? `drop-shadow(0 2px 5px rgba(0,0,0,${active ? 0.28 : 0.18}))`
     : undefined
-  const scale = active ? 1.06 : hovered ? 1.03 : 1
-  const animation = isGameFolder ? 'folderPulse 6s ease-in-out infinite' : undefined
+  const scale = active ? 1.02 : hovered ? 1.015 : 1
+  const animation = undefined
   return { color, glow: primaryGlow, scale, animation }
 }
 
@@ -385,7 +381,7 @@ const ImageThumbnail = React.memo(function ImageThumbnail({ src, alt, size = 42,
 const GridImageThumbnail = React.memo(function GridImageThumbnail({ src, alt, radius = 14, fallbackExt = '', metadata = '' }) {
   return (
     <div style={{
-      width: '100%', minHeight: 80, height: 80,
+      width: '100%', minHeight: 48, height: 48,
       borderRadius: radius, overflow: 'hidden', position: 'relative',
       background: 'rgba(15,23,42,0.90)',
       boxShadow: '0 14px 26px rgba(0,0,0,0.20), inset 0 0 0 1px rgba(255,255,255,0.08)',
@@ -673,28 +669,30 @@ const GridCard = React.memo(function GridCard({
   const isImageEntry = !entryIsDirectory && IMAGE_PREVIEW_EXTS.includes(entryExt)
   const imageLabel = isImageEntry && entrySize > 0 ? formatSize(entrySize) : ''
   const cardStyle = {
-    position: 'relative', borderRadius: 16,
-    padding: isImageEntry ? '12px 14px 12px' : '18px 14px 14px',
+    position: 'relative', borderRadius: 14,
+    boxSizing: 'border-box', height: 104, minHeight: 104,
+    padding: isImageEntry ? '4px' : '8px 8px 4px',
     background: isSelected
-      ? 'linear-gradient(145deg, rgba(139,92,246,0.24), rgba(11,18,32,0.80))'
+      ? 'linear-gradient(145deg, rgba(226,232,240,0.11), rgba(148,163,184,0.045))'
       : hovered
-        ? 'linear-gradient(145deg, rgba(25,32,52,0.80), rgba(14,20,38,0.80))'
-        : 'linear-gradient(145deg, rgba(17,24,39,0.70), rgba(11,18,32,0.70))',
+        ? 'linear-gradient(145deg, rgba(226,232,240,0.09), rgba(148,163,184,0.035))'
+        : 'transparent',
     border: isSelected
-      ? '1px solid rgba(167,139,250,0.72)'
+      ? '1px solid rgba(203,213,225,0.22)'
       : hovered
-        ? '1px solid rgba(167,139,250,0.55)'
-        : '1px solid rgba(124,58,237,0.22)',
-    backdropFilter: 'blur(8px)',
+        ? '1px solid rgba(226,232,240,0.19)'
+        : '1px solid transparent',
+    backdropFilter: hovered || isSelected ? 'blur(16px) saturate(140%)' : 'none',
+    WebkitBackdropFilter: hovered || isSelected ? 'blur(16px) saturate(140%)' : 'none',
     cursor: 'pointer',
-    transition: 'background 0.15s ease, border 0.15s ease, transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease',
-    transform: pressed ? 'translateY(-1px) scale(0.97)' : hovered ? 'translateY(-4px) scale(1.03)' : 'translateY(0) scale(1)',
+    transition: 'background 0.18s ease, border 0.18s ease, transform 0.18s ease',
+    transform: pressed ? 'scale(0.985)' : hovered ? 'translateY(-1px)' : 'translateY(0)',
     boxShadow: isSelected
-      ? '0 6px 20px rgba(124,58,237,0.3), inset 0 1px 0 rgba(255,255,255,0.05)'
+      ? '0 6px 20px rgba(0,0,0,0.16), inset 0 1px 0 rgba(255,255,255,0.08)'
       : hovered
-        ? '0 8px 24px rgba(124,58,237,0.25), inset 0 1px 0 rgba(255,255,255,0.04)'
-        : '0 2px 6px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.03)',
-    display: 'flex', flexDirection: 'column', alignItems: isImageEntry ? 'stretch' : 'center', gap: isImageEntry ? 6 : 8,
+        ? '0 8px 24px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.09)'
+        : 'none',
+    display: 'flex', flexDirection: 'column', alignItems: isImageEntry ? 'stretch' : 'center', gap: 4,
     animation: 'cardFadeIn 0.15s ease-out forwards',
     userSelect: 'none',
   }
@@ -734,11 +732,11 @@ const GridCard = React.memo(function GridCard({
         transition: 'filter 0.15s ease, transform 0.15s ease',
         willChange: entryIsDirectory && !customIconSrc ? 'filter, transform' : 'auto',
         contain: entryIsDirectory && !customIconSrc ? 'layout style paint' : undefined,
-        marginTop: 4, ...iconTransitionStyle,
+        marginTop: 1, ...iconTransitionStyle,
       }}>
         {entryIsDirectory ? (
           customIconSrc ? (
-            <div style={{ width: 42, height: 42, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 8 }}>
+            <div style={{ width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 7 }}>
               <img
                 src={customIconSrc}
                 alt={entryName}
@@ -750,7 +748,7 @@ const GridCard = React.memo(function GridCard({
               />
             </div>
           ) : (
-            <Folder size={36} color={folderStyle.color} />
+            <Folder size={26} strokeWidth={1.6} color={folderStyle.color} />
           )
         ) : isImageEntry ? (
           <GridImageThumbnail
@@ -761,7 +759,7 @@ const GridCard = React.memo(function GridCard({
             metadata={imageLabel}
           />
         ) : (
-          <FileVisual entry={safeEntry} iconCache={iconCache} size={42} radius={10} />
+          <FileVisual entry={safeEntry} iconCache={iconCache} size={34} radius={8} />
         )}
       </div>
       {isRenaming ? (
@@ -779,24 +777,25 @@ const GridCard = React.memo(function GridCard({
         />
       ) : (
         <span style={{
-          fontSize: isImageEntry ? 11 : 12, color: entryIsDirectory ? '#e2d9f3' : '#cbd5e1',
+          fontSize: isImageEntry ? 11 : 12, color: entryIsDirectory ? '#cbd5e1' : '#d0d7e2',
           textAlign: 'center', width: '100%', overflow: 'hidden',
           textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
           fontWeight: entryIsDirectory ? 500 : 400, lineHeight: 1.3,
+          flexShrink: 0,
         }}>
           <HighlightMatch text={entryName} query={searchQuery} />
         </span>
       )}
       {!entryIsDirectory && entrySize > 0 && !isImageEntry && (
-        <span style={{ fontSize: 10, color: '#64748b' }}>{formatSize(entrySize)}</span>
+        <span style={{ fontSize: 10, color: '#64748b', flexShrink: 0, lineHeight: '14px' }}>{formatSize(entrySize)}</span>
       )}
-      {exec && (
-        <div style={{ display: 'flex', gap: 5, marginTop: 2, width: '100%', justifyContent: 'center' }}>
+      <div style={{ position: 'absolute', left: 6, right: 6, bottom: 5, display: 'flex', gap: 6, minHeight: 16, justifyContent: 'center', alignItems: 'center', opacity: hovered ? 1 : 0, transform: hovered ? 'translateY(0)' : 'translateY(2px)', pointerEvents: hovered ? 'auto' : 'none', transition: 'opacity 0.16s ease, transform 0.16s ease' }}>
+        {exec && <>
           <QuickAddBtn label="+ Game" onClick={e => { e.stopPropagation(); addAsGame(entry) }} small />
           <QuickAddBtn label="+ App" onClick={e => { e.stopPropagation(); addAsApp(entry) }} small />
-        </div>
-      )}
+        </>}
+      </div>
     </div>
   )
 })
@@ -819,8 +818,8 @@ function GridView({
   }
   return (
     <div data-explorer-scroll-surface="true" style={{
-      display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(145px, 1fr))',
-      gap: 14, padding: 16, overflowY: 'auto', flex: 1, alignContent: 'start',
+      display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(132px, 1fr))',
+      gap: 18, padding: 18, overflowY: 'auto', flex: 1, alignContent: 'start',
       contain: 'layout style paint',
     }}>
       <style>{`
@@ -833,7 +832,7 @@ function GridView({
         const entryPath = safePath(entry?.path)
         const customIconSrc = entry?.isDirectory ? getCustomIcon(entryPath) : null
         return (
-          <div key={entryPath || 'unknown'} draggable onDragStart={e => { e.dataTransfer.setData('text/plain', entryPath); e.dataTransfer.effectAllowed = 'move' }}>
+          <div key={entryPath || 'unknown'} style={{ height: 104, minWidth: 0 }} draggable onDragStart={e => { e.dataTransfer.setData('text/plain', entryPath); e.dataTransfer.effectAllowed = 'move' }}>
             <GridCard
               entry={entry}
               isSelected={selectedPaths.has(entryPath)}
@@ -872,7 +871,7 @@ const SidebarSection = React.memo(function SidebarSection({ title, children, col
         style={{
           width: '100%', padding: '5px 6px 5px', border: 'none', background: 'transparent',
           cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4,
-          color: '#6d4fa0', fontSize: 9, fontWeight: 700, letterSpacing: '1px',
+          color: '#AEBBD0', fontSize: 10, fontWeight: 550, letterSpacing: '0.9px',
           textTransform: 'uppercase', fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
         }}
       >
@@ -895,7 +894,7 @@ const SidebarItem = React.memo(function SidebarItem({ label, icon: Icon, active,
         border: active ? '1px solid rgba(124,58,237,0.4)' : '1px solid transparent',
         cursor: 'pointer',
         background: active ? 'rgba(124,58,237,0.22)' : hov ? 'rgba(124,58,237,0.1)' : 'transparent',
-        color: active ? '#e2d9f3' : hov ? '#c4b5fd' : '#9ca3af',
+        color: active ? '#F0ECFA' : hov ? '#E0D7FA' : '#C2CCDA',
         display: 'flex', alignItems: 'center', gap: 7,
         fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
         fontSize: 12.5, fontWeight: active ? 500 : 400,
@@ -904,9 +903,9 @@ const SidebarItem = React.memo(function SidebarItem({ label, icon: Icon, active,
         textAlign: 'left',
       }}
     >
-      <Icon size={13} color={active ? '#a78bfa' : hov ? '#8b6fd4' : '#64748b'} style={{ flexShrink: 0 }} />
+      <Icon size={13} color={active ? '#C4B5FD' : hov ? '#B5A3F2' : '#A0AEC0'} style={{ flexShrink: 0 }} />
       <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
-      {badge && <span style={{ fontSize: 9, color: '#6d4fa0', background: 'rgba(124,58,237,0.15)', borderRadius: 999, padding: '1px 5px' }}>{badge}</span>}
+      {badge && <span style={{ fontSize: 9, fontWeight: 600, color: '#D5C8FB', background: 'rgba(124,58,237,0.20)', borderRadius: 999, padding: '1px 5px' }}>{badge}</span>}
     </button>
   )
 })
@@ -924,14 +923,15 @@ const SidebarDriveBtn = React.memo(function SidebarDriveBtn({ label, active, onC
           border: active ? '1px solid rgba(124,58,237,0.4)' : '1px solid transparent',
           cursor: 'pointer',
           background: active ? 'rgba(124,58,237,0.22)' : hov ? 'rgba(124,58,237,0.1)' : 'transparent',
-          color: active ? '#e2d9f3' : '#9ca3af',
+          color: active ? '#F0ECFA' : '#C2CCDA',
           display: 'flex', alignItems: 'center', gap: 7,
           fontFamily: 'Inter, system-ui, -apple-system, sans-serif', fontSize: 12,
+          fontWeight: active ? 500 : 400,
           transition: 'all 0.15s ease',
           boxShadow: active ? '0 0 10px rgba(124,58,237,0.2)' : 'none',
         }}
       >
-        <HardDrive size={13} color={active ? '#a78bfa' : '#64748b'} />
+        <HardDrive size={13} color={active ? '#C4B5FD' : '#A0AEC0'} />
         <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{label}</span>
       </button>
       {pct !== null && (
@@ -2385,7 +2385,7 @@ export default function FileExplorer() {
           maxWidth: 'calc(100% - 32px)', padding: '12px 14px', borderRadius: 16,
           border: '1px solid rgba(124,58,237,0.22)', background: 'rgba(11,18,32,0.92)',
           backdropFilter: 'blur(12px)', boxShadow: '0 12px 32px rgba(0,0,0,0.35)',
-          color: '#e2d9f3', zIndex: 12, willChange: 'transform', contain: 'layout style paint',
+            color: '#F0F3FA', zIndex: 12, willChange: 'transform', contain: 'layout style paint',
           animation: previewPanelClosing ? 'previewPanelExit 0.15s ease forwards' : 'previewPanelEnter 0.16s ease-out forwards',
           pointerEvents: previewPanelClosing ? 'none' : 'auto',
         }}>
@@ -2404,26 +2404,26 @@ export default function FileExplorer() {
               style={{ width: '100%', borderRadius: 12, background: '#090b13', marginBottom: 8 }} />
           )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{previewPanelEntry?.name}</div>
-            <div style={{ fontSize: 11, color: '#94a3b8' }}>{previewPanelEntry?.isDirectory ? 'Folder' : (safeExt(previewPanelEntry?.ext) || 'File')}</div>
+            <div style={{ fontSize: 13, fontWeight: 550, letterSpacing: '0.1px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{previewPanelEntry?.name}</div>
+            <div style={{ fontSize: 11, fontWeight: 400, color: '#BBC7D8' }}>{previewPanelEntry?.isDirectory ? 'Folder' : (safeExt(previewPanelEntry?.ext) || 'File')}</div>
             {!previewPanelEntry?.isDirectory && previewPanelEntry?.size > 0 && (
-              <div style={{ fontSize: 11, color: '#94a3b8' }}>Size: {formatSize(previewPanelEntry.size)}</div>
+              <div style={{ fontSize: 11, fontWeight: 400, color: '#BBC7D8' }}>Size: {formatSize(previewPanelEntry.size)}</div>
             )}
             {previewPanelEntry?.isDirectory && previewPanelEntry?.children !== undefined && (
-              <div style={{ fontSize: 11, color: '#94a3b8' }}>{Array.isArray(previewPanelEntry.children) ? previewPanelEntry.children.length : '?'} items</div>
+              <div style={{ fontSize: 11, fontWeight: 400, color: '#BBC7D8' }}>{Array.isArray(previewPanelEntry.children) ? previewPanelEntry.children.length : '?'} items</div>
             )}
             {previewPanelEntry?.modified && (
-              <div style={{ fontSize: 11, color: '#94a3b8' }}>Modified: {formatDate(previewPanelEntry.modified)}</div>
+              <div style={{ fontSize: 11, fontWeight: 400, color: '#BBC7D8' }}>Modified: {formatDate(previewPanelEntry.modified)}</div>
             )}
             {previewPanelEntry?.created && (
-              <div style={{ fontSize: 11, color: '#94a3b8' }}>Created: {formatDate(previewPanelEntry.created)}</div>
+              <div style={{ fontSize: 11, fontWeight: 400, color: '#BBC7D8' }}>Created: {formatDate(previewPanelEntry.created)}</div>
             )}
             {preview?.isExecutable && <div style={{ fontSize: 11, color: '#c4b5fd' }}>Executable</div>}
             {preview?.isImage && previewPanelEntry?.width && previewPanelEntry?.height && (
-              <div style={{ fontSize: 11, color: '#94a3b8' }}>{previewPanelEntry.width}×{previewPanelEntry.height}px</div>
+              <div style={{ fontSize: 11, fontWeight: 400, color: '#BBC7D8' }}>{previewPanelEntry.width}×{previewPanelEntry.height}px</div>
             )}
             {preview?.isVideo && previewPanelEntry?.duration && (
-              <div style={{ fontSize: 11, color: '#94a3b8' }}>Duration: {previewPanelEntry.duration}</div>
+              <div style={{ fontSize: 11, fontWeight: 400, color: '#BBC7D8' }}>Duration: {previewPanelEntry.duration}</div>
             )}
           </div>
         </div>
@@ -2635,10 +2635,10 @@ const QuickAddBtn = React.memo(function QuickAddBtn({ label, onClick, small }) {
       onClick={onClick}
       onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
       style={{
-        padding: small ? '3px 6px' : '4px 8px', borderRadius: 6,
+        padding: small ? '2px 6px' : '4px 8px', borderRadius: 6,
         background: hov ? 'rgba(124,58,237,0.35)' : 'rgba(124,58,237,0.18)',
         border: '1px solid rgba(124,58,237,0.45)', color: '#c4b5fd',
-        cursor: 'pointer', fontSize: small ? 9 : 10,
+        cursor: 'pointer', fontSize: small ? 9 : 10, lineHeight: 1.2,
         fontFamily: 'Inter, system-ui, -apple-system, sans-serif', letterSpacing: '0.3px',
         transition: 'background 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, color 0.15s ease',
         whiteSpace: 'nowrap',

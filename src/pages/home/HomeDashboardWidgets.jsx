@@ -18,17 +18,17 @@ const cardStyle = {
   minHeight: 196,
   padding: 20,
   borderRadius: 15,
-  background: 'linear-gradient(145deg, rgba(255,255,255,.055) 0%, rgba(11,16,34,.24) 100%)',
+  background: 'linear-gradient(145deg, rgba(255,255,255,.075) 0%, rgba(11,16,34,.56) 100%)',
   backdropFilter: 'blur(24px) saturate(160%)',
   WebkitBackdropFilter: 'blur(24px) saturate(160%)',
-  border: '1px solid rgba(255,255,255,.10)',
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,.08), 0 8px 28px rgba(0,0,0,.24)',
+  border: '1px solid rgba(210,220,255,.13)',
+  boxShadow: 'inset 0 1px 0 rgba(255,255,255,.10), 0 8px 28px rgba(0,0,0,.30)',
   position: 'relative',
   display: 'flex',
   flexDirection: 'column',
 }
 
-const muted = { color: '#B7C1D8', fontSize: 11 }
+const muted = { color: '#D0D8E8', fontSize: 11 }
 const iconButton = {
   border: 0,
   color: '#B7C1D8',

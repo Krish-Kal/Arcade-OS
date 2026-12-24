@@ -123,7 +123,7 @@ export default function Sidebar() {
             background:
               'linear-gradient(90deg, rgba(139,92,246,0.10), rgba(99,102,241,0.08))',
 
-            color: 'rgba(255,255,255,0.7)',
+            color: '#C2CCDA',
             cursor: 'pointer',
             transition: 'all 0.25s ease',
           }}
@@ -136,7 +136,7 @@ export default function Sidebar() {
           onMouseLeave={e => {
             e.currentTarget.style.background =
               'linear-gradient(90deg, rgba(139,92,246,0.10), rgba(99,102,241,0.08))'
-            e.currentTarget.style.color = 'rgba(255,255,255,0.7)'
+            e.currentTarget.style.color = '#C2CCDA'
             e.currentTarget.style.transform = 'translateY(0px)'
           }}
         >
@@ -180,7 +180,7 @@ const NavItem = React.memo(function NavItem({ item, active, collapsed, setActive
           ? 'linear-gradient(90deg, rgba(139,92,246,0.18), rgba(99,102,241,0.12))'
           : 'transparent',
 
-        color: active ? '#ffffff' : 'rgba(255,255,255,0.65)',
+        color: active ? '#F0ECFA' : '#C2CCDA',
 
         transition: 'all 0.25s ease',
         position: 'relative',
@@ -189,14 +189,14 @@ const NavItem = React.memo(function NavItem({ item, active, collapsed, setActive
         if (!active) {
           e.currentTarget.style.background =
             'linear-gradient(90deg, rgba(139,92,246,0.12), rgba(99,102,241,0.08))'
-          e.currentTarget.style.color = '#fff'
+          e.currentTarget.style.color = '#E0D7FA'
         }
         e.currentTarget.style.transform = 'translateX(2px)'
       }}
       onMouseLeave={e => {
         if (!active) {
           e.currentTarget.style.background = 'transparent'
-          e.currentTarget.style.color = 'rgba(255,255,255,0.65)'
+          e.currentTarget.style.color = '#C2CCDA'
         }
         e.currentTarget.style.transform = 'translateX(0px)'
       }}
@@ -222,7 +222,7 @@ const NavItem = React.memo(function NavItem({ item, active, collapsed, setActive
         <span style={{
           fontFamily: 'var(--font-body)',
           fontSize: 13.5,
-          fontWeight: active ? 600 : 400,
+          fontWeight: active ? 500 : 400,
           letterSpacing: '0.02em',
         }}>
           {item.label}

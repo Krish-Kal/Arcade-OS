@@ -22,8 +22,8 @@ const T = {
   blue:        '#60A5FA',
   blueDeep:    '#5b8cff',
   textPrimary: '#f2f5ff',
-  textMuted:   '#9AA3B2',
-  textDim:     '#68728a',
+  textMuted:   '#B1BAC9',
+  textDim:     '#929DB0',
   border:      'rgba(255,255,255,0.08)',
   borderHover: 'rgba(139,92,246,0.32)',
   shadowLow:   '0 6px 28px rgba(0,0,0,0.34)',
@@ -121,8 +121,8 @@ const GLOBAL_CSS = `
     transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
   }
   .aos-widget-card:hover {
-    border-color: rgba(139, 92, 246, 0.24) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+    border-color: rgba(190, 199, 255, 0.28) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), 0 12px 30px rgba(0,0,0,0.20) !important;
   }
 `
 
@@ -487,7 +487,7 @@ function QuickLinksSection({ links, onChange, addNotification }) {
   return (
     <Section title="Quick Links" icon={<Link2 size={12} />} action={formOpen ? 'Close' : 'Add link'} onAction={() => formOpen ? closeForm() : setFormOpen(true)} delay={210}>
       {formOpen && (
-        <form onSubmit={addLink} style={{ display: 'grid', gap: 12, padding: 16, marginBottom: 14, borderRadius: 14, background: 'linear-gradient(145deg, rgba(255,255,255,0.045), rgba(11,16,34,0.34))', border: '1px solid rgba(255,255,255,0.08)' }}>
+        <form onSubmit={addLink} style={{ display: 'grid', gap: 12, padding: 16, marginBottom: 14, borderRadius: 14, background: 'linear-gradient(145deg, rgba(255,255,255,0.075), rgba(11,16,34,0.56))', border: '1px solid rgba(210,220,255,0.12)' }}>
           <div style={{ display: 'flex', gap: 8 }}>
             {[
               { value: 'app', label: 'Application', Icon: AppWindow },
@@ -519,7 +519,7 @@ function QuickLinksSection({ links, onChange, addNotification }) {
               try { detail = new URL(link.target).hostname } catch {}
             }
             return (
-              <div key={link.id} className="aos-widget-card" style={{ minWidth: 0, display: 'grid', gridTemplateColumns: '38px minmax(0, 1fr) auto', alignItems: 'center', gap: 10, padding: 12, borderRadius: 13, background: 'linear-gradient(145deg, rgba(255,255,255,0.045), rgba(11,16,34,0.32))', border: '1px solid rgba(255,255,255,0.075)' }}>
+              <div key={link.id} className="aos-widget-card" style={{ minWidth: 0, display: 'grid', gridTemplateColumns: '38px minmax(0, 1fr) auto', alignItems: 'center', gap: 10, padding: 12, borderRadius: 13, background: 'linear-gradient(145deg, rgba(255,255,255,0.075), rgba(11,16,34,0.56))', border: '1px solid rgba(210,220,255,0.12)' }}>
                 <div style={{ width: 38, height: 38, display: 'grid', placeItems: 'center', borderRadius: 11, color: link.type === 'url' ? T.blue : T.purple, background: link.type === 'url' ? 'rgba(91,140,255,0.12)' : 'rgba(139,92,246,0.14)', border: '1px solid rgba(255,255,255,0.07)' }}>
                   <Icon size={17} />
                 </div>
@@ -654,8 +654,8 @@ const GameCartridge = React.memo(function GameCartridge({ item, rank, launchItem
         padding: 10,
         borderRadius: 13,
         cursor: 'pointer',
-        background: 'linear-gradient(145deg, rgba(255,255,255,0.05) 0%, rgba(11,16,34,0.34) 100%)',
-        border: '1px solid rgba(255,255,255,0.075)',
+        background: 'linear-gradient(145deg, rgba(255,255,255,0.075) 0%, rgba(11,16,34,0.58) 100%)',
+        border: '1px solid rgba(210,220,255,0.12)',
         boxShadow: `inset 0 1px 0 rgba(255,255,255,0.06), ${T.shadowLow}`,
       }}
     >
@@ -759,8 +759,8 @@ const Timeline = React.memo(function Timeline({ todayItems, yesterItems, now, on
       style={{
         padding: '12px 14px',
         borderRadius: 14,
-        background: 'linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(11,16,34,0.26) 100%)',
-        border: '1px solid rgba(255,255,255,0.07)',
+        background: 'linear-gradient(145deg, rgba(255,255,255,0.065) 0%, rgba(11,16,34,0.54) 100%)',
+        border: '1px solid rgba(210,220,255,0.11)',
       }}
     >
       {todayItems.length > 0 && (

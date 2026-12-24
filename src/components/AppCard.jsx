@@ -109,6 +109,46 @@ export default React.memo(function AppCard({
   }
 
   const color = CATEGORY_COLORS[app.category] || CATEGORY_COLORS.default
+  const [iconColors, setIconColors] = useState([color, '#3b82f6'])
+
+  useEffect(() => {
+    let cancelled = false
+    if (!app.image) {
+      setIconColors([color, '#3b82f6'])
+      return
+    }
+
+    const image = new Image()
+    image.onload = () => {
+      try {
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = 32
+        const context = canvas.getContext('2d', { willReadFrequently: true })
+        context.drawImage(image, 0, 0, 32, 32)
+        const pixels = context.getImageData(0, 0, 32, 32).data
+        const buckets = new Map()
+        for (let i = 0; i < pixels.length; i += 16) {
+          const alpha = pixels[i + 3] / 255
+          const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2]
+          const max = Math.max(r, g, b), min = Math.min(r, g, b)
+          if (alpha < 0.55 || max < 45 || (max - min) < 28) continue
+          const key = [r, g, b].map(value => Math.round(value / 32) * 32).join(',')
+          buckets.set(key, (buckets.get(key) || 0) + alpha)
+        }
+        const colors = [...buckets.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 2)
+          .map(([rgb]) => `#${rgb.split(',').map(value => Math.min(255, Number(value)).toString(16).padStart(2, '0')).join('')}`)
+        if (!cancelled && colors.length) setIconColors([colors[0], colors[1] || colors[0]])
+      } catch {
+        if (!cancelled) setIconColors([color, '#3b82f6'])
+      }
+    }
+    image.onerror = () => { if (!cancelled) setIconColors([color, '#3b82f6']) }
+    image.src = app.image
+    return () => { cancelled = true }
+  }, [app.image, color])
+  const [glow, glowSecondary] = iconColors
   useEffect(() => {
   if (!menuOpen) return
 
@@ -215,8 +255,8 @@ export default React.memo(function AppCard({
     'transform 0.22s cubic-bezier(.16,1,.3,1), box-shadow 0.25s ease',
 
   background: `
-    radial-gradient(circle at 20% 0%, rgba(109,40,217,0.22), transparent 55%),
-    radial-gradient(circle at 80% 100%, rgba(59,130,246,0.12), transparent 60%),
+    radial-gradient(circle at 20% 0%, ${glow}38, transparent 58%),
+    radial-gradient(circle at 80% 100%, ${glowSecondary}26, transparent 62%),
     linear-gradient(180deg, #070A12, #0B1220)
   `,
 
@@ -225,7 +265,7 @@ export default React.memo(function AppCard({
   boxShadow: hovered
     ? `
       0 18px 42px rgba(0,0,0,0.62),
-      0 0 24px rgba(139,92,246,0.12),
+      0 0 28px ${glow}24,
       inset 0 0 0 1px rgba(255,255,255,0.04)
     `
     : `
@@ -239,16 +279,21 @@ export default React.memo(function AppCard({
       <div
         style={{
           position: 'relative',
-          zIndex: 1
+          zIndex: 1,
+          height: '100%',
+          minHeight: 0
         }}
       >
         {/* INNER CLIP LAYER */}
         <div
           style={{
             position: 'relative',
+            height: '100%',
             borderRadius: 18,
             overflow: 'hidden',
-            isolation: 'visible'
+            isolation: 'visible',
+            display: 'flex',
+            flexDirection: 'column'
           }}
         >
           {/* Animated glow frame */}
@@ -257,7 +302,7 @@ export default React.memo(function AppCard({
               position: 'absolute',
               inset: 0,
               background: hovered
-                ? `radial-gradient(circle at 30% 20%, ${color}18, transparent 60%)`
+                ? `radial-gradient(circle at 30% 20%, ${glow}30, transparent 65%)`
                 : 'transparent',
               transition: '0.4s ease',
               pointerEvents: 'none'
@@ -267,7 +312,7 @@ export default React.memo(function AppCard({
 {/* HEADER */}
 <div
   style={{
-    padding: '14px 14px 22px 8px',
+    padding: '14px 14px 8px 8px',
 
     display: 'flex',
     alignItems: 'flex-start',
@@ -325,15 +370,22 @@ export default React.memo(function AppCard({
 
           {/* TEXT (FIXED spacing) */}
           <div style={{
-            padding: '2px 14px 8px',
-marginTop: 0
+            padding: '2px 14px 4px',
+            minHeight: 0,
+            flex: '1 1 auto'
           }}>
             <div style={{
               fontSize: 14,
+              lineHeight: '18px',
               fontWeight: 700,
               letterSpacing: '0.2px',
               color: '#f3f4f6',
-              marginBottom: 6
+              marginBottom: 4,
+              display: '-webkit-box',
+              WebkitBoxOrient: 'vertical',
+              WebkitLineClamp: 2,
+              overflow: 'hidden',
+              overflowWrap: 'anywhere'
             }}>
               {app.name}
             </div>
@@ -349,16 +401,16 @@ marginTop: 0
           </div>
 
           {/* BUTTON (pushed properly bottom aligned) */}
-          <div style={{ padding: '0 14px 14px' }}>
+          <div style={{ padding: '0 14px 14px', marginTop: 'auto', flexShrink: 0 }}>
             <button
             onClick={handleLaunch}
               style={{
                 width: '100%',
-                padding: '10px',
+                padding: '9px 10px',
                 borderRadius: 12,
-                border: '1px solid rgba(139,92,246,0.25)',
+                border: `1px solid ${glow}40`,
                 background: hovered
-                  ? 'linear-gradient(135deg, rgba(109,40,217,0.55), rgba(59,130,246,0.25))'
+                  ? `linear-gradient(135deg, ${glow}88, ${glowSecondary}50)`
                   : 'rgba(255,255,255,0.03)',
                 transform: hovered ? 'scale(1.02)' : 'scale(1)',
                 fontWeight: 600,
@@ -368,7 +420,7 @@ marginTop: 0
                 justifyContent: 'center',
                 gap: 6,
                 transition: 'all 0.25s ease',
-                boxShadow: hovered ? '0 12px 30px rgba(109,40,217,0.25)' : 'none',
+                boxShadow: hovered ? `0 12px 30px ${glow}40` : 'none',
                 cursor: 'pointer',
                 color: '#fff'
               }}
