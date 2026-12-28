@@ -40,8 +40,26 @@ export default function App() {
   }, [setActivePage])
 
   useEffect(() => {
+    const focusSearch = () => {
+      setActivePage('home')
+      window.setTimeout(() => window.dispatchEvent(new Event('arcade:focus-spotlight')), 100)
+    }
+    const unsubscribe = window.arcadeOS?.window?.onFocusSearch?.(focusSearch)
+    if (unsubscribe) return unsubscribe
+
+    const handleKeyDown = event => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        focusSearch()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [setActivePage])
+
+  useEffect(() => {
     const root = document.documentElement
-    root.style.setProperty('--wallpaper-dim', String(Math.max(0, Math.min(60, Number(settings.wallpaperDim) || 0)) / 100))
+    root.style.setProperty('--wallpaper-dim', String(Math.max(0, Math.min(100, Number(settings.wallpaperDim) || 0)) / 100))
     root.style.setProperty('--glass-strength', String(0.5 + Math.max(0, Math.min(100, Number(settings.glassStrength ?? 50))) / 100))
   }, [settings.wallpaperDim, settings.glassStrength])
 

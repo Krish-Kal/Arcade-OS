@@ -2,7 +2,6 @@
 // ARCADE OS — Home Dashboard v3.0
 // KINETIC WORKSTATION // TRUE TRANSLUCENT GLASS EDITION
 // ═══════════════════════════════════════════════════════════════
-
 import React, { useCallback, useMemo, useState, useEffect } from 'react'
 import {
   Play, Gamepad2, Grid3X3, Clock,
@@ -15,6 +14,7 @@ import { getDirectWebUrl, openExternalUrl } from '../ai/webSearch'
 import SpotlightSearch from '../components/SpotlightSearch'
 import HomeDashboardWidgets, { CustomizeWidgets } from './home/HomeDashboardWidgets'
 import { useHomeDashboardPreferences } from './home/useHomeDashboardPreferences'
+import HoloDeck from './home/HoloDeck'
 
 /* ─── DESIGN TOKENS ─────────────────────────────────────────── */
 const T = {
@@ -272,7 +272,7 @@ export default function Home() {
               flexDirection: 'column',
               alignItems: 'center',
               textAlign: 'center',
-              padding: '10px 0 34px',
+              padding: '0 0 12px',
             }}
           >
             <div
@@ -320,63 +320,25 @@ export default function Home() {
             </div>
           </header>
 
-          {/* Dotted architectural divider */}
-          <div
-            style={{
-              height: 1,
-              width: '100%',
-              borderBottom: '1px dashed rgba(255, 255, 255, 0.09)',
-              marginBottom: 32,
-            }}
-          />
+          <HoloDeck visibleWidgets={visibleWidgets} onRemove={toggleWidget} />
 
-          {/* ── MAIN WORKSPACE GRID (PRODUCTIVITY LEFT + ORIGINAL STATS RIGHT) ── */}
+          {/* ── MAIN WORKSPACE ── */}
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'minmax(0, 1fr) 300px',
-              gap: 32,
+              gridTemplateColumns: 'minmax(0, 1fr)',
+              gap: 22,
               alignItems: 'start',
             }}
           >
             {/* LEFT PRIMARY COLUMN */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 36, minWidth: 0 }}>
-              {/* 1. PRODUCTIVITY WIDGETS */}
-              <section className="aos-fade-up" style={{ animationDelay: '80ms' }}>
-                <div style={{ marginBottom: 14 }}>
-                  <SectionLabel title="Workspace Deck" icon={<Grid3X3 size={12} />} />
-                </div>
-                <HomeDashboardWidgets visibleWidgets={visibleWidgets} onRemove={toggleWidget} />
-              </section>
+              <QuickLinksSection
+                links={quickLinks}
+                onChange={saveQuickLinks}
+                addNotification={addNotification}
+              />
 
-              {/* 2. RECENT ACTIVITY */}
-              {recents.length > 0 && (
-                <Section
-                  title="Recent Activity"
-                  icon={<Clock size={12} />}
-                  delay={140}
-                >
-                  <Timeline
-                    todayItems={todayItems}
-                    yesterItems={yesterItems}
-                    now={now}
-                    onLaunch={launchRecent}
-                  />
-                </Section>
-              )}
-
-              {/* Dotted divider separating productivity from bottom game shelf */}
-              {featuredGames.length > 0 && (
-                <div
-                  style={{
-                    height: 1,
-                    width: '100%',
-                    borderBottom: '1px dashed rgba(255, 255, 255, 0.08)',
-                  }}
-                />
-              )}
-
-              {/* 3. GAMES SHELF (STRICTLY AT BOTTOM, COMPACT CARTRIDGE STYLE) */}
               {featuredGames.length > 0 && (
                 <Section
                   title="Quick Launch · Games"
@@ -385,39 +347,25 @@ export default function Home() {
                   onAction={() => setActivePage('games')}
                   delay={180}
                 >
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
-                      gap: 14,
-                    }}
-                  >
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 14 }}>
                     {featuredGames.map((game, i) => (
-                      <GameCartridge
-                        key={game.id}
-                        item={game}
-                        rank={i + 1}
-                        launchItem={launchItem}
-                      />
+                      <GameCartridge key={game.id} item={game} rank={i + 1} launchItem={launchItem} />
                     ))}
                   </div>
                 </Section>
               )}
 
-              <QuickLinksSection
-                links={quickLinks}
-                onChange={saveQuickLinks}
-                addNotification={addNotification}
-              />
+              {recents.length > 0 && (
+                <Section title="Recent Activity" icon={<Clock size={12} />} delay={210}>
+                  <Timeline todayItems={todayItems} yesterItems={yesterItems} now={now} onLaunch={launchRecent} />
+                </Section>
+              )}
             </div>
 
-            {/* RIGHT SIDEBAR: ORIGINAL SYSTEM STATS PANEL */}
-            <aside style={{ position: 'sticky', top: 0, width: 300 }}>
-              <div className="aos-fade-up" style={{ animationDelay: '100ms', width: '100%' }}>
-                <StatsPanel />
-              </div>
-            </aside>
           </div>
+          <section className="aos-fade-up" style={{ animationDelay: '100ms', width: '100%', marginTop: 22 }}>
+            <StatsPanel />
+          </section>
         </div>
       </div>
     </div>

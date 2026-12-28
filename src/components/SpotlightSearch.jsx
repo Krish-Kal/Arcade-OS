@@ -21,7 +21,17 @@ export default function SpotlightSearch({ quickLinks = [] }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [selectedResult, setSelectedResult] = useState(0)
+  const [installedApps, setInstalledApps] = useState([])
   const inputRef = useRef(null)
+
+  useEffect(() => {
+    if (!isElectron?.apps?.listInstalled) return
+    let active = true
+    isElectron.apps.listInstalled().then(items => {
+      if (active) setInstalledApps(Array.isArray(items) ? items : [])
+    }).catch(() => {})
+    return () => { active = false }
+  }, [])
 
   const commandSuggestions = useMemo(
     () => getCommandSuggestions({ apps, games, commandHistory }),
@@ -38,6 +48,7 @@ export default function SpotlightSearch({ quickLinks = [] }) {
     if (!term) return []
     const localMatches = [
       ...apps.filter(item => item.name?.toLowerCase().includes(term)).map(item => ({ ...item, type: 'app' })),
+      ...installedApps.filter(item => item.name?.toLowerCase().includes(term)),
       ...games.filter(item => item.name?.toLowerCase().includes(term)).map(item => ({ ...item, type: 'game' })),
     ].slice(0, 6)
     const savedMatches = quickLinks
@@ -57,7 +68,7 @@ export default function SpotlightSearch({ quickLinks = [] }) {
         ? `Open ${resolveWebTarget(query).url} in browser`
         : `Search the web for '${query.trim()}'` },
     ]
-  }, [apps, games, query, quickLinks, commandSuggestions])
+  }, [apps, games, installedApps, query, quickLinks, commandSuggestions])
 
   useEffect(() => {
     const focusSpotlight = () => {
@@ -68,10 +79,7 @@ export default function SpotlightSearch({ quickLinks = [] }) {
     const handleKeys = event => {
       const activeTag = document.activeElement?.tagName
       const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA'
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        focusSpotlight()
-      } else if (event.key === '/' && !isTyping) {
+      if (event.key === '/' && !isTyping) {
         event.preventDefault()
         focusSpotlight()
       }
@@ -180,6 +188,9 @@ export default function SpotlightSearch({ quickLinks = [] }) {
       const { url } = resolveWebTarget(item.query)
       const result = await openExternalUrl(url, 'chrome')
       if (!result?.success) addNotification({ type: 'warning', message: result?.error || 'Could not open the browser.' })
+    } else if (item.type === 'installed-app') {
+      const result = await window.arcadeOS.apps.launchInstalled(item.appId)
+      if (!result?.success) addNotification({ type: 'warning', message: result?.error || `Could not open ${item.name}.` })
     } else {
       await launchItem(item, item.type)
     }
@@ -268,9 +279,9 @@ export default function SpotlightSearch({ quickLinks = [] }) {
                     : item.type === 'game' ? <Gamepad2 size={14} />
                       : item.type === 'quick-link' ? item.linkType === 'url' ? <Globe2 size={14} /> : <AppWindow size={14} />
                         : item.type === 'suggestion' || item.type === 'command' ? <Sparkles size={14} />
-                          : <Grid3X3 size={14} />}
+                          : item.type === 'installed-app' ? <AppWindow size={14} /> : <Grid3X3 size={14} />}
                   <span className="spotlight-result-name" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name}</span>
-                  <small style={{ flexShrink: 0 }}>{item.type === 'web' ? 'WEB' : item.type === 'suggestion' || item.type === 'command' ? 'VAULT' : item.type === 'quick-link' ? (item.linkType === 'url' ? 'LINK' : 'APP LINK') : item.type}</small>
+                  <small style={{ flexShrink: 0 }}>{item.type === 'web' ? 'WEB' : item.type === 'suggestion' || item.type === 'command' ? 'VAULT' : item.type === 'quick-link' ? (item.linkType === 'url' ? 'LINK' : 'APP LINK') : item.type === 'installed-app' ? 'INSTALLED APP' : item.type}</small>
                 </button>
               ))}
             </div>

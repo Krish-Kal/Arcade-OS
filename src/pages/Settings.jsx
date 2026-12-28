@@ -114,7 +114,7 @@ export default function ControlPanel() {
             label="Wallpaper dimming"
             description="Darken the desktop backdrop behind Arcade OS."
             value={settings.wallpaperDim ?? 0}
-            min={0} max={50} step={5} suffix="%"
+            min={0} max={100} step={5} suffix="%"
             onChange={value => updateSettings({ wallpaperDim: value })}
           />
           <RangeSetting

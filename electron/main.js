@@ -14,18 +14,34 @@ const folderIconStore = new Store({
 })
 
 const {
-  app, BrowserWindow, ipcMain, shell, dialog, screen
+  app, BrowserWindow, ipcMain, globalShortcut, shell, dialog, screen
 } = require('electron')
 const { execFile } = require('child_process')
 const path = require('path')
 const fs   = require('fs')
 const os   = require('os')
 const si   = require('systeminformation')
+const { registerSystemStats, releaseSystemStats } = require('./systemStats.cjs')
 
 const isDev = !app.isPackaged
 const dataPath = path.join(app.getPath('userData'), 'arcade-os-data.json')
 
 let mainWindow = null
+let pendingFocusSearch = false
+
+function focusHomeSearch() {
+  const win = mainWindow
+  if (!win || win.isDestroyed()) return
+  if (win.isMinimized()) win.restore()
+  if (!win.isFullScreen()) win.setFullScreen(true)
+  if (!win.isVisible()) win.show()
+  win.focus()
+  if (win.webContents.isLoadingMainFrame()) {
+    pendingFocusSearch = true
+    return
+  }
+  win.webContents.send('app:focus-search')
+}
 
 function iconPath() {
   return path.join(__dirname, '../public/icons/icon.png')
@@ -85,7 +101,7 @@ function maybeFinishStartup(win) {
   }
 
   win.show()
-  win.maximize()
+  win.setFullScreen(true)
   win.setBackgroundColor('#00000000')
   win.focus()
 }
@@ -217,6 +233,12 @@ function createWindow() {
   )
 
   mainWindow = win
+
+  win.webContents.on('did-finish-load', () => {
+    if (!pendingFocusSearch) return
+    pendingFocusSearch = false
+    win.webContents.send('app:focus-search')
+  })
 
   if (isDev) {
     win.loadURL('http://localhost:5173')
@@ -403,6 +425,35 @@ function runWindowsShellCommand(scriptText) {
       }
     )
   })
+}
+
+async function listInstalledWindowsApps() {
+  if (process.platform !== 'win32') return []
+  const script = `
+  $ErrorActionPreference = 'Stop'
+  Get-StartApps | ForEach-Object {
+    [PSCustomObject]@{ name = $_.Name; appId = $_.AppID }
+  } | ConvertTo-Json -Compress
+  `
+  const { stdout } = await runWindowsShellCommand(script)
+  if (!stdout.trim()) return []
+  const parsed = JSON.parse(stdout.trim())
+  return (Array.isArray(parsed) ? parsed : [parsed])
+    .filter(item => item.name && item.appId)
+    .map(item => ({ id: item.appId, name: item.name, appId: item.appId, type: 'installed-app' }))
+}
+
+async function launchInstalledWindowsApp(appId) {
+  if (process.platform !== 'win32' || typeof appId !== 'string' || !appId.trim()) {
+    return { success: false, error: 'Installed app launching is unavailable.' }
+  }
+  const escapedId = escapePowerShellSingleQuoted(appId.trim())
+  try {
+    await runWindowsShellCommand(`Start-Process explorer.exe -ArgumentList 'shell:AppsFolder\\${escapedId}'`)
+    return { success: true }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
 }
 
 function normalizeShellPath(targetPath) {
@@ -674,6 +725,13 @@ ipcMain.handle('ai:openApp', async (_, rawName) => {
     return { success: false, error: err.message }
   }
 })
+
+ipcMain.handle('apps:listInstalled', async () => {
+  try { return await listInstalledWindowsApps() }
+  catch (err) { console.error('Could not list installed apps:', err.message); return [] }
+})
+
+ipcMain.handle('apps:launchInstalled', async (_, appId) => launchInstalledWindowsApp(appId))
 
 ipcMain.handle('ai:createFolder', async (_, rawName, location) => {
   try {
@@ -1047,8 +1105,10 @@ ipcMain.handle('system:openCalendar', async () => {
    APP READY
 ══════════════════════════════════════════════════════════════ */
 app.whenReady().then(() => {
+  registerSystemStats(ipcMain)
   createSplashWindow()
   createWindow()
+  globalShortcut.register('CommandOrControl+K', focusHomeSearch)
 
   /* ── Folder icon IPC ─────────────────────────────────────── */
   ipcMain.handle('fs:selectIconFile', async () => {
@@ -1087,4 +1147,9 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   app.quit()
+})
+
+app.on('before-quit', () => {
+  globalShortcut.unregisterAll()
+  releaseSystemStats()
 })

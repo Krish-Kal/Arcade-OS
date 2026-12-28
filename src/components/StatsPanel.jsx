@@ -1,94 +1,81 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
-  Gamepad2, Grid3X3, TrendingUp,
-  Activity, Sparkles
+  Sparkles, Cpu, MemoryStick, HardDrive, MonitorSmartphone,
+  Wifi, BatteryCharging, Battery, ListTree, Info
 } from 'lucide-react'
-import { useStore } from '../store/useStore'
 
-const isElectron = typeof window !== 'undefined' && window.arcadeOS
+const api = typeof window !== 'undefined' ? window.arcadeOS : null
+
+// Desktop app: ask Electron. Browser: ask the Vite dev server (statsPlugin.cjs)
+const readStats = async () => {
+  if (api?.system?.stats) return api.system.stats()
+
+  const res = await fetch('/__stats')
+  if (!res.ok) throw new Error(`stats server replied ${res.status}`)
+  return res.json()
+}
+
+const bytes = (n) => {
+  if (n == null) return '—'
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let i = 0
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024
+    i++
+  }
+  return `${n.toFixed(i < 2 ? 0 : 1)} ${units[i]}`
+}
+
+const rate = (n) => (n == null || n < 0 ? '—' : `${bytes(n)}/s`)
+
+const duration = (seconds) => {
+  const d = Math.floor(seconds / 86400)
+  const h = Math.floor((seconds % 86400) / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  return [d && `${d}d`, (d || h) && `${h}h`, `${m}m`].filter(Boolean).join(' ')
+}
+
+// Turns amber, then red, as something fills up
+const level = (pct, color) => (pct >= 90 ? '#F87171' : pct >= 75 ? '#FBBF24' : color)
 
 export default function StatsPanel() {
-  const games = useStore(state => state.games)
-  const apps = useStore(state => state.apps)
-  const recentLaunches = useStore(state => state.recentLaunches)
-
-  const [sys, setSys] = useState(null)
-  const [cpu, setCpu] = useState(0)
-  const prevCpu = useRef(null)
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
 
   useEffect(() => {
-    if (!isElectron) return
-
     let alive = true
+    let timer
 
-    const calcCPU = (prev, next) => {
-      if (!prev) return 0
-
-      const prevTotal = Object.values(prev).reduce((a, b) => a + b, 0)
-      const nextTotal = Object.values(next).reduce((a, b) => a + b, 0)
-
-      const totalDiff = nextTotal - prevTotal
-      const idleDiff = next.idle - prev.idle
-
-      if (totalDiff === 0) return 0
-
-      return 100 * (1 - idleDiff / totalDiff)
-    }
-
-    const fetch = async () => {
+    // Waits for each reply before asking again, so requests never pile up
+    const poll = async () => {
       try {
-        const data = await window.arcadeOS.system.info()
+        const next = await readStats()
         if (!alive) return
-
-        // ✅ TRUE CPU calculation
-        if (data.cpuTimes) {
-          const usage = calcCPU(prevCpu.current, data.cpuTimes)
-          prevCpu.current = data.cpuTimes
-          setCpu(Math.min(100, Math.max(0, usage)))
-        } else {
-          // fallback
-          setCpu(data.cpu || 0)
+        setData(next)
+        setError(null)
+      } catch (e) {
+        if (alive) {
+          setError(api?.system?.stats
+            ? `Could not read system stats: ${e.message}`
+            : 'No stats yet. Add statsPlugin to your Vite config and restart the dev server.')
         }
-
-        setSys(data)
-      } catch {}
+      }
+      if (alive) timer = setTimeout(poll, 1500)
     }
 
-    fetch()
-    const interval = setInterval(fetch, 1500)
+    poll()
 
     return () => {
       alive = false
-      clearInterval(interval)
+      clearTimeout(timer)
     }
   }, [])
 
-  const totalLaunches = useMemo(
-    () => [...games, ...apps].reduce((s, i) => s + (i.launchCount || 0), 0),
-    [games, apps]
-  )
+  const { cpu, memory, disks = [], gpus = [], displays = [], network, battery, processes = [], system } = data || {}
 
-  const topGame = useMemo(
-    () => [...games].sort((a, b) => (b.launchCount || 0) - (a.launchCount || 0))[0],
-    [games]
-  )
-
-  const memPct = sys?.memory?.total
-    ? (sys.memory.used / sys.memory.total) * 100
-    : 0
-
-  const loadPct = sys?.cpus
-  ? Math.min(100, Math.pow(sys.load / sys.cpus, 0.7) * 100)
-  : 0
-
-  const pressure = cpu * 0.85 + memPct * 0.15
-  
-  const stats = useMemo(() => [
-    { icon: <Gamepad2 size={16} />, label: 'Games', value: games.length, color: '#7C6CF2' },
-    { icon: <Grid3X3 size={16} />, label: 'Apps', value: apps.length, color: '#38BDF8' },
-    { icon: <TrendingUp size={16} />, label: 'Launches', value: totalLaunches, color: '#34D399' },
-    { icon: <Activity size={16} />, label: 'Sessions', value: recentLaunches.length, color: '#F472B6' }
-  ], [games.length, apps.length, totalLaunches, recentLaunches.length])
+  const memPct = memory?.total ? (memory.used / memory.total) * 100 : 0
+  const swapPct = memory?.swapTotal ? (memory.swapUsed / memory.swapTotal) * 100 : 0
+  const primaryDisk = disks[0]
 
   return (
     <div style={styles.wrapper}>
@@ -98,82 +85,188 @@ export default function StatsPanel() {
         <span style={styles.headerText}>SYSTEM MONITOR (LIVE)</span>
       </div>
 
-      <div style={styles.grid}>
-        {stats.map(s => (
-          <div key={s.label} style={styles.card}>
-            <div style={{ ...styles.icon, color: s.color }}>{s.icon}</div>
-            <div>
-              <div style={styles.value}>{s.value}</div>
-              <div style={styles.label}>{s.label}</div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {sys && (
-        <div style={styles.panel}>
-
-          <Bar label="CPU Usage" value={cpu} color="#7C6CF2" />
-          <Bar label="System Pressure" value={pressure} color="#38BDF8" />
-
-          <Bar
-            label="RAM Usage"
-            value={memPct}
-            color="#34D399"
-            suffix={`${(sys.memory.total / 1024 ** 3).toFixed(1)} GB`}
-          />
-
-          <div style={styles.row}>
-            <span>CPU Cores</span>
-            <span>{sys.cpus}</span>
-          </div>
-
-          <div style={styles.row}>
-            <span>Platform</span>
-            <span>{sys.platform} ({sys.arch})</span>
-          </div>
-
-          <div style={styles.row}>
-            <span>Hostname</span>
-            <span>{sys.hostname}</span>
-          </div>
+      {(error || !data) && (
+        <div style={styles.panelSoft}>
+          <div style={styles.gameMeta}>{error || 'Reading your system…'}</div>
         </div>
       )}
 
-      {topGame && (
-        <div style={styles.panelSoft}>
-          <div style={styles.panelTitle}>MOST PLAYED</div>
-          <div style={styles.rowBox}>
-            <Gamepad2 size={16} />
-            <div>
-              <div style={styles.gameName}>{topGame.name}</div>
-              <div style={styles.gameMeta}>{topGame.launchCount} launches</div>
-            </div>
+      {data && (
+        <>
+          <div style={styles.summaryGrid}>
+            <CompactStat label="CPU" value={cpu ? `${Math.round(cpu.usage ?? 0)}%` : '—'} />
+            <CompactStat label="MEMORY" value={memory ? `${Math.round(memPct)}%` : '—'} />
+            <CompactStat label="STORAGE" value={primaryDisk ? `${Math.round(primaryDisk.pct)}%` : '—'} />
           </div>
-        </div>
+
+          <details style={styles.details}>
+            <summary style={styles.detailsSummary}>More system details</summary>
+            <div style={styles.detailsGrid}>
+          {cpu && (
+            <Section icon={<Cpu size={14} />} title="PROCESSOR" color="#7C6CF2">
+              <div style={styles.gameName}>{cpu.name}</div>
+              <div style={{ ...styles.gameMeta, marginBottom: 10 }}>
+                {cpu.physicalCores} cores · {cpu.threads} threads
+              </div>
+              <Bar label="Total Usage" value={cpu.usage ?? 0} color="#7C6CF2" />
+
+              <div style={styles.cores}>
+                {cpu.perCore.map((v, i) => (
+                  <div key={i} style={styles.core} title={`Thread ${i + 1}: ${Math.round(v)}%`}>
+                    <div style={{ ...styles.coreFill, height: `${v}%`, background: level(v, '#7C6CF2') }} />
+                  </div>
+                ))}
+              </div>
+
+              {cpu.speed && <Row label="Clock Speed" value={`${cpu.speed.toFixed(2)} GHz`} />}
+              <Row label="Temperature" value={cpu.temp ? `${Math.round(cpu.temp)} °C` : 'Not reported'} />
+            </Section>
+          )}
+
+          {memory && (
+            <Section icon={<MemoryStick size={14} />} title="MEMORY" color="#34D399">
+              <Bar label="RAM" value={memPct} color="#34D399" />
+              <Row label="In Use" value={`${bytes(memory.used)} of ${bytes(memory.total)}`} />
+              <Row label="Available" value={bytes(memory.available)} />
+              {memory.swapTotal > 0 && (
+                <Row label="Swap" value={`${bytes(memory.swapUsed)} of ${bytes(memory.swapTotal)} (${Math.round(swapPct)}%)`} />
+              )}
+            </Section>
+          )}
+
+          {disks.length > 0 && (
+            <Section icon={<HardDrive size={14} />} title="STORAGE" color="#38BDF8">
+              {disks.map(d => (
+                <div key={d.mount} style={{ marginBottom: 6 }}>
+                  <Bar label={`${d.mount} (${d.type})`} value={d.pct} color="#38BDF8" />
+                  <div style={{ ...styles.gameMeta, marginTop: -8 }}>
+                    {bytes(d.free)} free · {bytes(d.used)} used · {bytes(d.size)} total
+                  </div>
+                </div>
+              ))}
+            </Section>
+          )}
+
+          {(gpus.length > 0 || displays.length > 0) && (
+            <Section icon={<MonitorSmartphone size={14} />} title="GRAPHICS" color="#F472B6">
+              {gpus.map((g, i) => (
+                <div key={i} style={{ marginBottom: 8 }}>
+                  <div style={styles.gameName}>{g.name}</div>
+                  {g.vram && <Row label="Video Memory" value={bytes(g.vram)} />}
+                  {g.usage != null && <Bar label="GPU Usage" value={g.usage} color="#F472B6" />}
+                  {g.temp != null && <Row label="Temperature" value={`${g.temp} °C`} />}
+                </div>
+              ))}
+              {displays.map((d, i) => (
+                <Row
+                  key={i}
+                  label={`Display ${i + 1}`}
+                  value={`${d.width} × ${d.height}${d.hz ? ` @ ${d.hz} Hz` : ''}`}
+                />
+              ))}
+            </Section>
+          )}
+
+          {network && (
+            <Section icon={<Wifi size={14} />} title="NETWORK" color="#38BDF8">
+              <Row label="Interface" value={network.iface} />
+              <Row label="Download" value={rate(network.down)} />
+              <Row label="Upload" value={rate(network.up)} />
+            </Section>
+          )}
+
+          {battery && (
+            <Section
+              icon={battery.charging ? <BatteryCharging size={14} /> : <Battery size={14} />}
+              title="BATTERY"
+              color="#34D399"
+            >
+              {/* a low battery is the warning case, so no fill-up colours here */}
+              <Bar
+                label={battery.charging ? 'Charging' : 'Charge'}
+                value={battery.pct}
+                color={battery.pct <= 20 ? '#F87171' : '#34D399'}
+                fixedColor
+              />
+              {!battery.charging && battery.minutes && (
+                <Row label="Time Left" value={duration(battery.minutes * 60)} />
+              )}
+            </Section>
+          )}
+
+          {processes.length > 0 && (
+            <Section icon={<ListTree size={14} />} title="TOP MEMORY USERS" color="#a78bfa">
+              {processes.map(p => (
+                <Row key={p.pid} label={p.name} value={bytes(p.mem)} />
+              ))}
+            </Section>
+          )}
+
+          {system && (
+            <Section icon={<Info size={14} />} title="SYSTEM" color="#c4b5fd">
+              {system.os && <Row label="OS" value={system.os} />}
+              <Row label="Architecture" value={system.arch} />
+              <Row label="Hostname" value={system.hostname} />
+              <Row label="Uptime" value={duration(system.uptime)} />
+            </Section>
+          )}
+            </div>
+          </details>
+        </>
       )}
     </div>
   )
 }
 
-/* ---------- BAR ---------- */
-function Bar({ label, value, color, suffix }) {
+function CompactStat({ label, value }) {
+  return (
+    <div style={styles.compactStat}>
+      <span style={styles.compactLabel}>{label}</span>
+      <strong style={styles.compactValue}>{value}</strong>
+    </div>
+  )
+}
+
+/* ---------- PARTS ---------- */
+function Section({ icon, title, color, children }) {
+  return (
+    <div style={styles.panel}>
+      <div style={{ ...styles.panelTitle, color }}>
+        {icon}
+        <span>{title}</span>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function Row({ label, value }) {
+  return (
+    <div style={styles.row}>
+      <span style={styles.rowLabel}>{label}</span>
+      <span style={styles.rowValue}>{value}</span>
+    </div>
+  )
+}
+
+function Bar({ label, value, color, fixedColor }) {
+  const pct = Math.min(100, Math.max(0, value || 0))
+  const fill = fixedColor ? color : level(pct, color)
+
   return (
     <div style={{ marginBottom: 14 }}>
       <div style={styles.progressTop}>
         <span>{label}</span>
-        <span style={{ color: '#E6E9F5' }}>
-          {Math.round(value)}% {suffix || ''}
-        </span>
+        <span style={{ color: '#E6E9F5' }}>{Math.round(pct)}%</span>
       </div>
 
       <div style={styles.bar}>
         <div
           style={{
             ...styles.barFill,
-            width: `${Math.min(100, value)}%`,
-            background: `linear-gradient(90deg, ${color}, rgba(255,255,255,0.35), ${color})`,
-            boxShadow: `0 0 ${10 + value * 0.2}px ${color}`
+            width: `${pct}%`,
+            background: `linear-gradient(90deg, ${fill}, rgba(255,255,255,0.35), ${fill})`,
+            boxShadow: `0 0 ${10 + pct * 0.2}px ${fill}`
           }}
         />
         <div style={styles.barGlass} />
@@ -187,8 +280,8 @@ const styles = {
   wrapper: {
     display: 'flex',
     flexDirection: 'column',
-    gap: 14,
-    padding: 14,
+    gap: 10,
+    padding: 12,
     borderRadius: 16,
     color: '#e5e7eb',
 
@@ -203,6 +296,55 @@ const styles = {
     border: '1px solid rgba(255,255,255,0.06)'
   },
 
+  summaryGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+    gap: 8,
+  },
+
+  compactStat: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 5,
+    minWidth: 0,
+    padding: '10px 11px',
+    borderRadius: 10,
+    background: 'rgba(255,255,255,0.04)',
+    border: '1px solid rgba(255,255,255,0.07)',
+  },
+
+  compactLabel: {
+    fontSize: 9,
+    letterSpacing: '0.12em',
+    color: '#9AA3B2',
+  },
+
+  compactValue: {
+    fontSize: 16,
+    color: '#E6E9F5',
+  },
+
+  details: {
+    minWidth: 0,
+  },
+
+  detailsSummary: {
+    cursor: 'pointer',
+    padding: '8px 2px 2px',
+    color: '#c4b5fd',
+    fontSize: 11,
+    userSelect: 'none',
+  },
+
+  detailsGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
+    alignItems: 'stretch',
+    gridAutoRows: '1fr',
+    gap: 12,
+    marginTop: 10,
+  },
+
   header: {
     display: 'flex',
     gap: 8,
@@ -215,46 +357,15 @@ const styles = {
     color: '#c4b5fd'
   },
 
-  grid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(2, 1fr)',
-    gap: 10
-  },
-
-  card: {
-    display: 'flex',
-    gap: 12,
-    padding: 12,
-    borderRadius: 14,
-    background: 'rgba(255,255,255,0.04)',
-    border: '1px solid rgba(255,255,255,0.08)'
-  },
-
-  icon: {
-    width: 36,
-    height: 36,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    background: 'rgba(255,255,255,0.06)'
-  },
-
-  value: {
-    fontSize: 20,
-    fontWeight: 700
-  },
-
-  label: {
-    fontSize: 11,
-    opacity: 0.65
-  },
-
   panel: {
-    padding: 14,
+    minWidth: 0,
+    height: '100%',
+    boxSizing: 'border-box',
+    padding: 16,
     borderRadius: 14,
     background: 'rgba(255,255,255,0.04)',
-    border: '1px solid rgba(255,255,255,0.08)'
+    border: '1px solid rgba(255,255,255,0.08)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.025)',
   },
 
   panelSoft: {
@@ -265,6 +376,9 @@ const styles = {
   },
 
   panelTitle: {
+    display: 'flex',
+    gap: 8,
+    alignItems: 'center',
     fontSize: 10,
     letterSpacing: '0.25em',
     marginBottom: 10
@@ -273,14 +387,20 @@ const styles = {
   row: {
     display: 'flex',
     justifyContent: 'space-between',
+    gap: 12,
     fontSize: 12,
     padding: '6px 0'
   },
 
-  rowBox: {
-    display: 'flex',
-    gap: 12,
-    alignItems: 'center'
+  rowLabel: {
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    minWidth: 0
+  },
+
+  rowValue: {
+    textAlign: 'right'
   },
 
   gameName: {
@@ -291,6 +411,27 @@ const styles = {
   gameMeta: {
     fontSize: 11,
     opacity: 0.6
+  },
+
+  cores: {
+    display: 'flex',
+    gap: 3,
+    height: 32,
+    marginBottom: 6
+  },
+
+  core: {
+    flex: 1,
+    display: 'flex',
+    alignItems: 'flex-end',
+    borderRadius: 3,
+    overflow: 'hidden',
+    background: 'rgba(255,255,255,0.06)'
+  },
+
+  coreFill: {
+    width: '100%',
+    transition: 'height 0.2s linear'
   },
 
   progressTop: {

@@ -1,9 +1,12 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { resolve } from 'path'
+import { createRequire } from 'node:module'
 
+const require = createRequire(import.meta.url)
+const statsPlugin = require('./electron/statsPlugin.cjs')
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), statsPlugin()],
   base: './',
 
   server: {

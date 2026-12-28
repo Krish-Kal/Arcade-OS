@@ -14,6 +14,11 @@ contextBridge.exposeInMainWorld('arcadeOS', {
     isFullscreen: () => ipcRenderer.invoke('window:isFullscreen'),
     onMaximized: (cb) => ipcRenderer.on('window:maximized', (_, val) => cb(val)),
     onFullscreen: (cb) => ipcRenderer.on('window:fullscreen', (_, val) => cb(val)),
+    onFocusSearch: (cb) => {
+      const handler = () => cb()
+      ipcRenderer.on('app:focus-search', handler)
+      return () => ipcRenderer.removeListener('app:focus-search', handler)
+    },
   },
 
   // Persistent data
@@ -50,9 +55,16 @@ saveFolderIcon: (folderPath, iconPath) => ipcRenderer.invoke('fs:saveFolderIcon'
     revealPath: (filePath) => ipcRenderer.invoke('file:revealPath', filePath),
   },
 
+  // Installed desktop applications
+  apps: {
+    listInstalled: () => ipcRenderer.invoke('apps:listInstalled'),
+    launchInstalled: (appId) => ipcRenderer.invoke('apps:launchInstalled', appId),
+  },
+
   // System info
   system: {
     info: () => ipcRenderer.invoke('system:info'),
+    stats: () => ipcRenderer.invoke('system:stats'),
     openCalendar: () => ipcRenderer.invoke('system:openCalendar'),
   },
 

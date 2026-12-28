@@ -20,7 +20,8 @@
     "react": "^18.3.0",
     "react-dom": "^18.3.0",
     "react-router-dom": "^6.23.0",
-    "systeminformation": "^5.31.5",
+    "systeminformation": "^5.33.43",
+    "three": "^0.188.0",
     "zustand": "^4.5.0"
   },
   "devDependencies": {
@@ -33,49 +34,44 @@
     "vite": "^8.0.8",
     "wait-on": "^7.2.0"
   },
- "build": {
-  "appId": "com.arcade.app",
-  "productName": "Arcade Kernel",
-
-  "directories": {
-    "output": "release"
-  },
-
-  "files": [
-    "dist/**/*",
-    "electron/**/*",
-    "public/icons/**/*",
-    "package.json"
-  ],
-
-  "asar": true,
-
-  "win": {
-    "target": [
-      {
-        "target": "nsis",
-        "arch": ["x64"]
-      }
+  "build": {
+    "appId": "com.arcade.app",
+    "productName": "Arcade Kernel",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "public/icons/**/*",
+      "package.json"
     ],
-    "icon": "public/icons/icon.ico"
-  },
-
-  "nsis": {
-    "oneClick": false,
-    "allowToChangeInstallationDirectory": true,
-    "createDesktopShortcut": true,
-    "createStartMenuShortcut": true,
-    "shortcutName": "Arcade Kernel"
-  },
-
-  "mac": {
-    "target": "dmg",
-    "icon": "public/icons/icon.icns"
-  },
-
-  "linux": {
-    "target": "AppImage",
-    "icon": "public/icons/icon.png"
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "public/icons/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Arcade Kernel"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "public/icons/icon.icns"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "public/icons/icon.png"
+    }
   }
-}
 }
